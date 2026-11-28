@@ -35,6 +35,10 @@ export interface AppCtx {
   sendHint: (ideaId: string, from: string, to: string) => void;
   /** Шторка уведомлений (открывается из профиля) */
   openNotifications: () => void;
+  /** Показать вводные экраны ещё раз (временная кнопка в профиле) */
+  showIntro: () => void;
+  /** Запустить подсказку-обучение на главной */
+  startTour: () => void;
   /** Сколько непрочитанных уведомлений: новые входящие намёки */
   unread: number;
   /** Открыть форму намёка или, если бесплатные закончились, показать шторку с подпиской */
@@ -266,6 +270,8 @@ export default function App() {
     invitePartner: (email) => setProfile((p) => ({ ...p, partner: email })),
     toast,
     openNotifications: () => setNotifOpen(true),
+    showIntro: () => { setTourOn(false); setIntroDone(false); try { localStorage.removeItem('td_intro_done'); } catch { /* ignore */ } },
+    startTour: () => { go({ name: 'home' }); setTourOn(true); },
     unread: hints.filter((h) => h.dir === 'in' && h.status === 'отправлен').length,
     admin,
     saveAdmin: (next) => { if (!saveAdmin(next)) toast('Не хватило места в браузере: уберите лишнюю картинку'); applyAdmin(next); setAdmin(next); },

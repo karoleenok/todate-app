@@ -4,7 +4,7 @@ import { botLink, botReady, openExternal, telegramShare, weekInfo, yandexPoint, 
 import { parseParam, shareInvite, shareReply } from './partner';
 import {
   Logo, Silhouette, IdeaTile, PhotoStub, MapStub, IconHeart, IconShare, IconChevron,
-  IconCheck, IconSend, IconPin, IconChat, IconBell, IconUser, IconTheme, IconLang, IconSliders, IconReplay, IconExpand, IconCollapse, LockedNote, catClass, cardShapeColor,
+  IconCheck, IconSend, IconPin, IconChat, IconBell, IconUser, IconTheme, IconLang, IconSliders, IconReplay, IconCards, IconExpand, IconCollapse, LockedNote, catClass, cardShapeColor,
 } from './ui';
 import type { AppCtx } from './App';
 import { ROUTE_GEO } from './routeGeo';
@@ -1798,11 +1798,15 @@ export function Profile({ ctx }: { ctx: AppCtx }) {
             {row(<IconTheme />, 'Тема', () => ctx.toast('Светлая тема. Тёмная — в планах'))}
             <div style={{ height: 1, background: 'var(--divider)', margin: '0 16px 0 60px' }} />
             {row(<IconLang />, 'Язык', () => ctx.toast('Пока только русский'))}
+            <div style={{ height: 1, background: 'var(--divider)', margin: '0 16px 0 60px' }} />
+            {row(<IconReplay />, 'Обучение', () => ctx.startTour())}
           </div>
           <div className="plate" style={{ padding: 0, overflow: 'hidden' }}>
             {ctx.profile.isAdmin
               ? row(<IconSliders />, 'Админка', () => ctx.go({ name: 'admin' }))
               : row(<IconSliders />, 'Только в прототипе: войти как админ', () => { ctx.setProfile({ ...ctx.profile, isAdmin: true }); ctx.go({ name: 'admin' }); })}
+            <div style={{ height: 1, background: 'var(--divider)', margin: '0 16px 0 60px' }} />
+            {row(<IconCards />, 'Только в прототипе: онбординг', () => ctx.showIntro())}
           </div>
         </div>
         <div style={{ height: 40 }} />
