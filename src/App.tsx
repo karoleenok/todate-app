@@ -50,6 +50,9 @@ export interface AppCtx {
   saveAdmin: (s: AdminState) => void;
 }
 
+/** Главные разделы: в шапке слева кнопка «Избранное». На всех остальных страницах — стрелка «назад» */
+const TOP_LEVEL: RouteName[] = ['home', 'routes', 'notes', 'events', 'profile'];
+
 function load<T>(key: string, fallback: T): T {
   try {
     const v = localStorage.getItem(key);
@@ -182,7 +185,10 @@ export default function App() {
   const back = useCallback(() => {
     const prev = historyRef.current[historyRef.current.length - 1];
     historyRef.current = historyRef.current.slice(0, -1);
-    setRoute(prev ?? { name: 'home' });
+    const r = prev ?? { name: 'home' as RouteName };
+    setRoute(r);
+    // адрес тоже возвращаем, иначе при перезапуске откроется страница, с которой ушли
+    window.history.replaceState(null, '', `#/${r.name}${r.id ? `/${r.id}` : ''}`);
     window.scrollTo({ top: 0 });
   }, []);
 
@@ -246,7 +252,7 @@ export default function App() {
   return (
     <div className="stage">
     <div className="phone">
-      {route.name !== 'auth' && route.name !== 'invite' && route.name !== 'accept' && !deskAdmin && <Header mini={route.name === 'routes' || route.name === 'route'} favActive={route.name === 'favorites'} onFavorites={() => go({ name: 'favorites' })} onSearch={() => setSearchOpen(true)} />}
+      {route.name !== 'auth' && route.name !== 'invite' && route.name !== 'accept' && !deskAdmin && <Header mini={route.name === 'routes' || route.name === 'route'} favActive={route.name === 'favorites'} onFavorites={() => go({ name: 'favorites' })} onBack={TOP_LEVEL.includes(route.name) ? undefined : back} onSearch={() => setSearchOpen(true)} />}
 
       {route.name === 'auth' && <Auth ctx={ctx} />}
       {route.name === 'invite' && <Invite ctx={ctx} />}

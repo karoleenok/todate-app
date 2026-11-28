@@ -74,14 +74,14 @@ export default function Onboarding({ ctx, route, onClose }: { ctx: AppCtx; route
     <div style={{ position: 'fixed', inset: 0, zIndex: 70, pointerEvents: 'none' }} role="dialog" aria-label="Обучение">
       {step.key === 'done' ? (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(20,24,40,.5)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', pointerEvents: 'auto' }}>
-          <div className="modal-sheet" style={{ animation: 'sheetUp .25s ease-out' }}>
+          <div className="modal-sheet" style={{ animation: 'sheetUp .25s ease-out' }} data-swipe-sheet>
             <div className="h3" style={{ margin: '14px 0 8px' }}>Всё, вы умеете</div>
             <p style={{ fontSize: 13, lineHeight: '17px', margin: 0 }}>
               {free > 0
                 ? `Первые ${numWord(free)} ${plural(free, 'намёк', 'намёка', 'намёков')} бесплатные. Откройте любую карточку и нажмите «Намекнуть о свидании».`
                 : 'Откройте любую карточку и нажмите «Намекнуть о свидании».'}
             </p>
-            <button className="btn-primary" style={{ width: '100%', marginTop: 18 }} onClick={() => { onClose(); ctx.go({ name: 'home' }); }}>Начать</button>
+            <button className="btn-primary" style={{ width: '100%', marginTop: 18 }} onClick={() => { onClose(); ctx.go({ name: 'home' }); }} data-swipe-close>Начать</button>
           </div>
         </div>
       ) : (
@@ -104,12 +104,12 @@ export default function Onboarding({ ctx, route, onClose }: { ctx: AppCtx; route
               ...(box ? (below ? { top: Math.max(12, Math.min(box.y + box.h + pad + 16, canvasH - 230)) } : { bottom: Math.max(canvasH - box.y + pad + 16, 100) }) : { bottom: 120 }),
               background: 'var(--surface)', borderRadius: 28, padding: '16px 20px 14px', boxShadow: '0 10px 30px rgba(20,24,40,.25)',
             }}
-          >
+           data-swipe-sheet>
             <div style={{ fontSize: 11, color: 'var(--text-2)' }}>Шаг {i + 1} из {STEPS.length - 1}</div>
             <div className="h3" style={{ margin: '4px 0 6px' }}>{step.title}</div>
             <p style={{ fontSize: 13, lineHeight: '17px', margin: 0 }}>{step.text}</p>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
-              <button className="link-btn" style={{ fontSize: 12, color: 'var(--text-2)', fontWeight: 500 }} onClick={onClose}>Пропустить обучение</button>
+              <button className="link-btn" style={{ fontSize: 12, color: 'var(--text-2)', fontWeight: 500 }} onClick={onClose} data-swipe-close>Пропустить обучение</button>
               {step.key === 'hints' && <button className="link-btn" style={{ fontSize: 12 }} onClick={next}>Дальше</button>}
             </div>
           </div>

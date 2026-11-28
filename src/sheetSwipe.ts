@@ -1,4 +1,4 @@
-/* Смахивание модальных шторок вниз — для всех .modal-sheet внутри .modal-backdrop.
+/* Смахивание модальных шторок вниз — для всех .modal-sheet внутри .modal-backdrop и окон с data-swipe-sheet.
    Тянуть можно, когда содержимое шторки прокручено до верха. Отпустили ниже порога или
    быстрым движением — шторка уезжает и закрывается так же, как по тапу на затемнение.
    Заодно шторки не дают сдвинуть себя вбок (iOS при фокусе поля любит прокрутить их по горизонтали). */
@@ -26,7 +26,7 @@ export function installSheetSwipe(): () => void {
 
   const onStart = (e: TouchEvent) => {
     const t = e.target as Element | null;
-    const s = t?.closest?.('.modal-backdrop > .modal-sheet') as HTMLElement | null;
+    const s = t?.closest?.('.modal-backdrop > .modal-sheet, [data-swipe-sheet]') as HTMLElement | null;
     sheet = s;
     dragging = false;
     if (!s || e.touches.length !== 1) return;
@@ -70,7 +70,10 @@ export function installSheetSwipe(): () => void {
       s.style.transform = `translateY(${s.offsetHeight + 40}px)`;
       const backdrop = s.parentElement as HTMLElement | null;
       window.setTimeout(() => {
-        backdrop?.click();
+        // Своя кнопка закрытия у окна (обучение) — жмём её; иначе закрываем как тапом по затемнению
+        const closer = s.querySelector('[data-swipe-close]') as HTMLElement | null;
+        if (closer) closer.click();
+        else if (backdrop?.classList.contains('modal-backdrop')) backdrop.click();
         // если у шторки нет закрытия по тапу на фон — возвращаем на место
         window.setTimeout(() => { if (s.isConnected) reset(s); }, 60);
       }, 200);
@@ -82,7 +85,7 @@ export function installSheetSwipe(): () => void {
   // Горизонтальный сдвиг шторок и страницы не допускаем
   const onScroll = (e: Event) => {
     const t = e.target as HTMLElement | Document;
-    if (t instanceof HTMLElement && t.classList.contains('modal-sheet') && t.scrollLeft !== 0) t.scrollLeft = 0;
+    if (t instanceof HTMLElement && (t.classList.contains('modal-sheet') || t.hasAttribute('data-swipe-sheet')) && t.scrollLeft !== 0) t.scrollLeft = 0;
     if (t === document && window.scrollX !== 0) window.scrollTo(0, window.scrollY);
   };
 

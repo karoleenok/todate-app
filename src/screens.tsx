@@ -1395,7 +1395,7 @@ function PhotoViewer({ names, start, onClose }: { names: string[]; start: number
   React.useEffect(() => { const el = ref.current; if (el) el.scrollLeft = el.clientWidth * start; }, [start]);
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Фото места" style={{ justifyContent: 'center' }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%' }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%' }} data-swipe-sheet>
         <div ref={ref} style={{ display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none' }}>
           {names.map((n) => (
             <div key={n} style={{ flex: '0 0 100%', scrollSnapAlign: 'center', padding: '0 16px', boxSizing: 'border-box' }}>

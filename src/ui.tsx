@@ -171,7 +171,7 @@ export const catClass = (c: Category) => `cat-${c}`;
 export const catLabel = (c: Category) => categoryLabel(c);
 
 /* ---------- Шапка (всегда зафиксирована сверху) ---------- */
-export function Header({ onFavorites, onSearch, mini = false, favActive = false }: { onFavorites: () => void; onSearch: () => void; mini?: boolean; favActive?: boolean }) {
+export function Header({ onFavorites, onSearch, onBack, mini = false, favActive = false }: { onFavorites: () => void; onSearch: () => void; onBack?: () => void; mini?: boolean; favActive?: boolean }) {
   // Подложки нет. Логотип уезжает вверх вместе с прокруткой и пропадает, две кнопки остаются на месте.
   const logoRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -190,9 +190,16 @@ export function Header({ onFavorites, onSearch, mini = false, favActive = false 
   }, [mini]);
   return (
     <div className={`app-header${mini ? ' mini' : ''}`}>
-      <button className={`circle-btn glass${favActive ? ' on' : ''}`} onClick={onFavorites} aria-label="Избранное" aria-pressed={favActive} style={{ pointerEvents: 'auto', color: favActive ? 'var(--primary)' : undefined }} data-onb="nav-favorites">
-        <IconHeart filled={favActive} />
-      </button>
+      {/* На главных разделах слева — избранное, на вложенных страницах — шаг назад */}
+      {onBack ? (
+        <button className="circle-btn glass" onClick={onBack} aria-label="Назад" style={{ pointerEvents: 'auto' }}>
+          <IconBack />
+        </button>
+      ) : (
+        <button className={`circle-btn glass${favActive ? ' on' : ''}`} onClick={onFavorites} aria-label="Избранное" aria-pressed={favActive} style={{ pointerEvents: 'auto', color: favActive ? 'var(--primary)' : undefined }} data-onb="nav-favorites">
+          <IconHeart filled={favActive} />
+        </button>
+      )}
       {!mini && <div ref={logoRef} className="app-header-logo"><Logo /></div>}
       <button className="circle-btn glass" onClick={onSearch} aria-label="Поиск по приложению" style={{ pointerEvents: 'auto' }}><IconSearch /></button>
     </div>
