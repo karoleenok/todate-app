@@ -929,43 +929,53 @@ export function HintView({ ctx, id }: { ctx: AppCtx; id: string }) {
     );
   }
   const heard = hint.status === 'услышан';
+  const secret = idea.secret ?? hint.secret;
+  const where = [idea.place, idea.address].filter(Boolean).join(', ');
+  const cardW = 190, cardH = Math.round(cardW / (idea.image ? IMG_RATIO : CARD_RATIO));
+  // Макет Frame 68: заголовок, плашка с идеей и карточкой внизу, подробности, две кнопки
   return (
     <div className="screen" style={{ paddingBottom: 130 }}>
       <div style={{ height: 'calc(84px + var(--safe-top, 0px))' }} />
       <div className="sheet" style={{ marginTop: 10 }}>
         <div className="sheet-handle" />
         <div style={px}>
-          <h1 className="h2" style={{ margin: '0 0 6px', textAlign: 'center' }}>{hint.from} намекает на&nbsp;свидание</h1>
-        </div>
-        <div style={{ marginTop: 10 }}><SingleCard idea={idea} height={250} /></div>
-        <div style={{ ...px, marginTop: 18 }}>
-          <div className="row-scroll" style={{ justifyContent: 'center' }}>
-            <span className="param">{idea.duration}</span>
-            <span className="param">{idea.price}</span>
-            {idea.metro && <span className="param">{idea.metro}</span>}
-          </div>
-          <div className="plate" style={{ padding: '14px 16px', marginTop: 12 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, lineHeight: '18px' }}>
-              {idea.place ?? 'Название места'}{idea.metro ? ` · ${idea.metro}` : ''}
+          <h1 className="h1" style={{ margin: 0 }}>Тебе намекнули!</h1>
+          <p className="hint-lead">
+            {hint.from} намекает на свидание и предлагает идею ниже. Загляни в подробности: там есть секретное задание, которое видишь только ты.
+          </p>
+          <div className="plate hint-plate">
+            <div className="hint-plate-title">{idea.title}</div>
+            <div className="hint-plate-params">
+              <span className="param">{idea.duration}</span>
+              <span className="param">{idea.price}</span>
+              {idea.metro && <span className="param">{idea.metro}</span>}
             </div>
-            <div style={{ fontSize: 13, lineHeight: '18px', marginTop: 4 }}>{idea.address ?? 'Санкт-Петербург, адрес уточняется'}</div>
-            <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--text-2)', marginTop: 6 }}>Время: {idea.duration} · Цена: {idea.price}</div>
-          </div>
-          {(idea.secret || hint.secret) && (
-            <div style={{ marginTop: 12, padding: '14px 16px', borderRadius: 20, border: '2px solid var(--text)', background: '#fff' }}>
-              <div style={{ fontSize: 14, fontWeight: 700, lineHeight: '18px' }}>Секрет только для тебя</div>
-              <div style={{ fontSize: 13, lineHeight: '18px', marginTop: 6 }}>{idea.secret ?? hint.secret}</div>
+            <p className="hint-plate-text">{where ? `Где: ${where}.` : 'Место уточнит тот, кто намекнул, — или найдите похожее рядом.'}</p>
+            <div className="hint-plate-cards" style={{ height: Math.round(cardH * 0.8) }}>
+              {!idea.image && <div className={`deck-card ${catClass(idea.category)} card-under`} aria-hidden="true" style={{ width: cardW, height: cardH, left: '50%', marginLeft: -cardW / 2 + 34, top: 18, transform: 'rotate(8deg)' }} />}
+              <div className={cardCls(idea)} style={{ width: cardW, height: cardH, left: '50%', marginLeft: -cardW / 2 - 8, top: 22, transform: 'rotate(-5deg)' }}>
+                <CardFace idea={idea} w={cardW} inset={16} />
+              </div>
             </div>
-          )}
-          {heard ? (
-            <button className="btn-primary" style={{ width: '100%', marginTop: 16 }} onClick={() => ctx.go({ name: 'hints' })}>Мои намёки</button>
-          ) : (
-            <button className="btn-primary" style={{ width: '100%', marginTop: 16 }} onClick={() => { ctx.markHeard(hint.id); ctx.toast(`${hint.from} узнает, что вы услышали намёк`); ctx.go({ name: 'hints' }); }}>
-              Намёк услышан
-            </button>
-          )}
-          <div style={{ fontSize: 11, lineHeight: '14px', color: 'var(--text-2)', marginTop: 10, textAlign: 'center' }}>
-            Секрет видите только вы. {hint.from} его не увидит.
+          </div>
+          {idea.description && (<>
+            <div className="hint-label">Подробное описание:</div>
+            <p className="hint-text">{idea.description}</p>
+          </>)}
+          {secret && (<>
+            <div className="hint-label">Секретное задание:</div>
+            <p className="hint-text">{secret}</p>
+            <div className="hint-note">Его видишь только ты, {hint.from} не увидит.</div>
+          </>)}
+          <div className="hint-actions">
+            {heard ? (
+              <button className="btn-primary" onClick={() => ctx.go({ name: 'hints' })}>Мои намёки</button>
+            ) : (
+              <button className="btn-primary" onClick={() => { ctx.markHeard(hint.id); ctx.toast(`${hint.from} узнает, что вы услышали намёк`); ctx.go({ name: 'hints' }); }}>
+                Намёк услышан
+              </button>
+            )}
+            <button className="btn-ghost" onClick={() => openExternal(yandexSearch(where || idea.title))}>Показать на карте</button>
           </div>
         </div>
         <div style={{ height: 40 }} />
