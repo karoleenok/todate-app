@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { installSheetSwipe } from './sheetSwipe';
-import { tgUser, tgDisplayName } from './telegram';
+import { tgUser, tgDisplayName, tgStartParam } from './telegram';
+import { parseParam, shareInvite } from './partner';
 import Intro from './intro';
 import Onboarding from './onboarding';
 import { bindBackButton, onViewportChange, safeInsets } from './telegram';
@@ -22,7 +23,7 @@ export interface Hint { id: string; ideaId: string; from: string; to: string; da
 
 export interface Profile { name: string; email: string; partner?: string; avatar?: string;
   /** Данные из профиля Telegram */ tgId?: number; tgUsername?: string; tgLastName?: string;
-  /** Имя поменяли вручную в «Аккаунте» — больше не подменяем его именем из Telegram */ nameEdited?: boolean; partnerStatus?: 'invited' | 'linked'; partnerName?: string; isAdmin?: boolean }
+  /** Имя поменяли вручную в «Аккаунте» — больше не подменяем его именем из Telegram */ nameEdited?: boolean; partnerStatus?: 'invited' | 'linked'; partnerName?: string; partnerTgId?: number; isAdmin?: boolean }
 
 export interface AppCtx {
   go: (r: Route) => void;
@@ -128,7 +129,12 @@ export default function App() {
   const finishIntro = (invite = false) => {
     setIntroDone(true);
     try { localStorage.setItem('td_intro_done', 'true'); } catch { /* ignore */ }
-    if (invite) { go({ name: 'invite' }); return; }
+    if (invite) {
+      // сразу открываем выбор чата в Telegram; вне Telegram — экран приглашения с подсказкой
+      if (shareInvite(profile)) { setProfile((p) => ({ ...p, partnerStatus: 'invited' })); go({ name: 'home' }); }
+      else go({ name: 'invite' });
+      return;
+    }
     go({ name: 'home' });
     setTourOn(true);
   };
@@ -204,6 +210,28 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, []);
 
+  // Ссылка партнёра при запуске: приглашение (i…) открывает экран принятия, ответ (l…) подключает пару у пригласившего.
+  // Каждую ссылку обрабатываем один раз на устройстве.
+  useEffect(() => {
+    const sp = tgStartParam();
+    const pp = parseParam(sp);
+    if (!pp) return;
+    let done = '';
+    try { done = localStorage.getItem('td_sp_done') ?? ''; } catch { /* ignore */ }
+    if (done === sp) return;
+    try { localStorage.setItem('td_sp_done', sp); } catch { /* ignore */ }
+    if (pp.id === profile.tgId) return; // открыли свою же ссылку
+    if (pp.kind === 'invite') {
+      if (profile.partnerStatus === 'linked' && profile.partnerTgId === pp.id) return;
+      go({ name: 'accept', id: sp });
+    } else {
+      setProfile((p) => ({ ...p, partnerStatus: 'linked', partnerName: pp.name, partnerTgId: pp.id }));
+      toast(`${pp.name} принял(а) приглашение — вы в паре`);
+      go({ name: 'profile' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Родная кнопка «Назад» в Telegram: свайп вниз отключён, поэтому возвращаться нужно чем-то заметным
   useEffect(() => bindBackButton(route.name !== 'home' && !(route.name === 'admin' && wide), back), [route.name, back, wide]);
 
@@ -268,7 +296,7 @@ export default function App() {
 
       {route.name === 'auth' && <Auth ctx={ctx} />}
       {route.name === 'invite' && <Invite ctx={ctx} />}
-      {route.name === 'accept' && <Accept ctx={ctx} />}
+      {route.name === 'accept' && <Accept ctx={ctx} param={route.id} />}
       {route.name === 'home' && <Home ctx={ctx} />}
       {route.name === 'idea' && <IdeaDetail ctx={ctx} id={route.id!} />}
       {route.name === 'hint' && <HintForm ctx={ctx} id={route.id!} />}

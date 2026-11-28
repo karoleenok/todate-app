@@ -23,6 +23,10 @@ export const yandexSearch = (text: string) =>
 export const telegramShare = (url: string, text: string) =>
   url ? `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}` : '';
 
+// Ссылка, которая сразу открывает мини-приложение бота с параметром (до 64 символов: A-Z a-z 0-9 _ -).
+// Нужен основной Mini App у бота (BotFather → Bot Settings → Configure Mini App)
+export const appLink = (param: string) => (botReady ? `https://t.me/${BOT_USERNAME}?startapp=${param}` : '');
+
 // Ссылка на бота: после «Старт» бот получает код и связывает двоих
 export const botLink = (code: string) => (botReady ? `https://t.me/${BOT_USERNAME}?start=${code}` : '');
 

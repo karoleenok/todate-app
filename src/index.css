@@ -796,3 +796,10 @@ textarea.field { min-height: 104px; resize: none; white-space: pre-wrap; overflo
 .intro-pair-heart { width: 48px; height: 48px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(63, 111, 191, .35); }
 .intro-pair-heart svg { width: 24px; height: 24px; }
 @media (prefers-reduced-motion: reduce) { .intro { animation: none; } }
+
+/* Пара: две аватарки и сердечко (приглашение партнёра) */
+.pair-row { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 8px; }
+.pair-ava { width: 84px; height: 84px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #E2ECFB, #C5D6EF); border: 4px solid #fff; box-shadow: 0 10px 26px rgba(20, 30, 60, .14); font-family: var(--font-head); font-size: 38px; color: var(--primary); }
+.pair-ava img { width: 100%; height: 100%; object-fit: cover; }
+.pair-heart { width: 44px; height: 44px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(63, 111, 191, .35); }
+.pair-heart svg { width: 22px; height: 22px; }

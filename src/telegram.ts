@@ -6,7 +6,7 @@ export interface TgUser { id: number; first_name: string; last_name?: string; us
 interface TgWebApp {
   platform: string;
   initData: string;
-  initDataUnsafe?: { user?: TgUser };
+  initDataUnsafe?: { user?: TgUser; start_param?: string };
   version: string;
   isVersionAtLeast: (v: string) => boolean;
   ready: () => void;
@@ -37,6 +37,14 @@ export const inTelegram = () => tg() !== null;
 export function tgUser(): TgUser | null {
   const u = tg()?.initDataUnsafe?.user;
   return u && u.id ? u : null;
+}
+/** Параметр запуска из ссылки t.me/<бот>?startapp=… (в Telegram) */
+export function tgStartParam(): string {
+  const fromTg = tg()?.initDataUnsafe?.start_param;
+  if (fromTg) return fromTg;
+  // запасной путь: Telegram кладёт параметр и в адрес страницы
+  const m = /[?&#]tgWebAppStartParam=([A-Za-z0-9_-]{1,64})/.exec(window.location.href);
+  return m ? m[1] : '';
 }
 /** Имя для приложения: имя из Telegram, без фамилии — так и обращаемся в намёках */
 export const tgDisplayName = (u: TgUser) => (u.first_name || u.username || '').trim();
