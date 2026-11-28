@@ -3,7 +3,7 @@ import { CATEGORIES, COVERS, DISTRICTS, EVENTS, EVENT_CATEGORIES, IDEAS, LOCKED_
 import { botLink, botReady, openExternal, telegramShare, weekInfo, yandexPoint, yandexRoute, yandexSearch } from './links';
 import {
   Logo, Silhouette, IdeaTile, PhotoStub, MapStub, IconHeart, IconShare, IconChevron,
-  IconCheck, IconSend, IconPin, IconChat, IconUser, IconTheme, IconLang, IconSliders, LockedTile, catClass, cardShapeColor,
+  IconCheck, IconSend, IconPin, IconChat, IconBell, IconUser, IconTheme, IconLang, IconSliders, IconReplay, IconExpand, IconCollapse, LockedNote, catClass, cardShapeColor,
 } from './ui';
 import type { AppCtx } from './App';
 import { ROUTE_GEO } from './routeGeo';
@@ -47,6 +47,26 @@ export function CardImage({ idea, eager = false, cover = false }: { idea: Idea; 
       loading={eager ? 'eager' : 'lazy'}
     />
   );
+}
+
+/* Лицевая сторона карточки: цвет категории, силуэт, логотип и короткий заголовок крупным шрифтом.
+   Время и цена на карточке не пишем: они в шторке идеи. Если в админке загружена картинка — показываем её. */
+export function CardFace({ idea, w, inset = 22, eager = true }: { idea: Idea; w: number; inset?: number; eager?: boolean }) {
+  if (idea.image) return <CardImage idea={idea} eager={eager} />;
+  const small = w < 200;
+  return (<>
+    <Silhouette shape={idea.shape} color={cardShapeColor[idea.category]} />
+    <div style={{ position: 'absolute', top: small ? 12 : 24, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>{small ? <TinyLogo /> : <Logo dark h={15} />}</div>
+    <div
+      className="font-head card-title"
+      style={{
+        position: 'absolute', left: inset, right: inset, top: '50%', transform: 'translateY(-44%)',
+        fontSize: Math.round(w / (small ? 9.6 : 8.4)), lineHeight: 1.02, color: 'var(--card-ink)', textAlign: 'center',
+      }}
+    >
+      {idea.title}
+    </div>
+  </>);
 }
 
 export function Deck({ ideas, onOpen, height = 395 }: { ideas: Idea[]; onOpen?: (id: string) => void; height?: number }) {
@@ -171,19 +191,7 @@ export function Deck({ ideas, onOpen, height = 395 }: { ideas: Idea[]; onOpen?: 
                   boxShadow: 'none', zIndex: near ? 2 : 1, cursor: near ? 'pointer' : 'default',
                 }}
               >
-                {back.image ? <CardImage idea={back} eager /> : (<>
-                <Silhouette shape={back.shape} color={cardShapeColor[back.category]} />
-                <div style={{ position: 'absolute', top: 22, left: 0, right: 0, textAlign: 'center' }}><Logo dark small /></div>
-                <div
-                  className="font-head"
-                  style={{
-                    position: 'absolute', left: 22, right: 22, top: '50%', transform: 'translateY(-46%)',
-                    fontSize: Math.round(w / 10.2), lineHeight: 1.04, color: 'var(--card-ink)', textAlign: 'center',
-                  }}
-                >
-                  {back.title}
-                </div>
-                </>)}
+                <CardFace idea={back} w={w} />
               </button>
             );
           })}
@@ -203,21 +211,7 @@ export function Deck({ ideas, onOpen, height = 395 }: { ideas: Idea[]; onOpen?: 
             }}
             aria-label={cur.title}
           >
-            {cur.image ? (
-              <CardImage idea={cur} eager />
-            ) : (<>
-            <Silhouette shape={cur.shape} color={cardShapeColor[cur.category]} />
-            <div style={{ position: 'absolute', top: 22, left: 0, right: 0, textAlign: 'center' }}><Logo dark small /></div>
-            <div
-              className="font-head"
-              style={{
-                position: 'absolute', left: 22, right: 22, top: '50%', transform: 'translateY(-46%)',
-                fontSize: Math.round(w / 10.2), lineHeight: 1.04, color: 'var(--card-ink)', textAlign: 'center',
-              }}
-            >
-              {cur.title}
-            </div>
-            </>)}
+            <CardFace idea={cur} w={w} />
           </button>
         )}
         {/* Колода кончилась: заглушка с кнопкой «Смотреть заново» */}
@@ -230,12 +224,12 @@ export function Deck({ ideas, onOpen, height = 395 }: { ideas: Idea[]; onOpen?: 
               alignItems: 'center', justifyContent: 'center', padding: 30, textAlign: 'center',
             }}
           >
-            <div className="font-head" style={{ fontSize: 26, lineHeight: '26px' }}>Карточки недели закончились</div>
+            <div className="font-head" style={{ fontSize: 30, lineHeight: '30px' }}>Карточки недели закончились</div>
             <p style={{ fontSize: 13, lineHeight: '17px', color: 'var(--text-2)', margin: '10px 0 18px' }}>
               Новые откроем в понедельник.
             </p>
-            <button className="btn-primary" style={{ height: 46 }} onClick={() => setIdx(0)}>
-              Смотреть заново
+            <button className="btn-primary btn-compact" onClick={() => setIdx(0)}>
+              <IconReplay /> Смотреть заново
             </button>
           </div>
         )}
@@ -245,24 +239,19 @@ export function Deck({ ideas, onOpen, height = 395 }: { ideas: Idea[]; onOpen?: 
 }
 
 /* Одиночная карта (деталь идеи) — без задних карт, как в макете */
-export function SingleCard({ idea, height = 300 }: { idea: Idea; height?: number }) {
+/* Одиночная карта (деталь идеи). stacked — под ней ещё одна карта, будто эту достали из колоды */
+export function SingleCard({ idea, height = 300, stacked = false }: { idea: Idea; height?: number; stacked?: boolean }) {
   const w = Math.round(height * (idea.image ? IMG_RATIO : CARD_RATIO));
   return (
     <div style={{ display: 'flex', justifyContent: 'center' }}>
-      <div className={cardCls(idea)} style={{ width: w, height, transform: 'rotate(-3deg)', flex: 'none' }}>
-        {idea.image ? <CardImage idea={idea} eager /> : (<>
-        <Silhouette shape={idea.shape} color={cardShapeColor[idea.category]} />
-        <div style={{ position: 'absolute', top: 22, left: 0, right: 0, textAlign: 'center' }}><Logo dark small /></div>
-        <div
-          className="font-head"
-          style={{
-            position: 'absolute', left: 20, right: 20, top: '50%', transform: 'translateY(-46%)',
-            fontSize: Math.round(w / 10.2), lineHeight: 1.04, color: 'var(--card-ink)', textAlign: 'center',
-          }}
-        >
-          {idea.title}
+      <div style={{ position: 'relative', width: w, height, flex: 'none' }}>
+        {stacked && !idea.image && (
+          <div className={`deck-card ${catClass(idea.category)} card-under`} aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, transform: 'translate(16px, 10px) rotate(4deg) scale(.97)' }} />
+        )}
+        <div className={cardCls(idea)} style={{ position: 'absolute', inset: 0, transform: 'rotate(-3deg)' }}>
+          <CardFace idea={idea} w={w} inset={20} />
         </div>
-        </>)}
       </div>
     </div>
   );
@@ -577,13 +566,13 @@ export function Home({ ctx }: { ctx: AppCtx }) {
     <div className="screen" style={{ paddingBottom: 130 }}>
       <div className="deck-stick">
         <div style={{ height: 'calc(100px + var(--safe-top, 0px))' }} />
-        <Deck ideas={IDEAS.slice(0, 4)} onOpen={(id) => ctx.go({ name: 'idea', id })} height={395} />
+        <Deck ideas={IDEAS.slice(0, 4)} onOpen={(id) => ctx.go({ name: 'idea', id })} height={430} />
       </div>
-      <div className="sheet" style={{ marginTop: 8, minHeight: '55dvh' }}>
+      {/* Шторка сразу заходит на колоду: при входе виден заголовок каталога и первые плитки */}
+      <div className="sheet" style={{ marginTop: -96, minHeight: '55dvh' }}>
         <div className="sheet-handle" />
         <div style={px}>
           <h1 className="h1" style={{ margin: 0 }}>Все карточки</h1>
-          <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--text-2)', marginTop: 6 }}>{wk.label} · новые откроем {wk.nextLabel}</div>
         </div>
         <div className="row-scroll" style={{ ...px, marginTop: 12 }}>
           <FiltersButton onClick={() => setFiltersOpen(true)} active={!!(priceF || durF)} />
@@ -596,8 +585,10 @@ export function Home({ ctx }: { ctx: AppCtx }) {
           {list.map((i) => (
             <IdeaTile key={i.id} idea={i} onClick={() => ctx.go({ name: 'idea', id: i.id })} />
           ))}
-          {cat === 'все' && !priceF && !durF && Array.from({ length: LOCKED_SLOTS }, (_, k) => <LockedTile key={`lock${k}`} />)}
         </div>
+        {cat === 'все' && !priceF && !durF && LOCKED_SLOTS > 0 && (
+          <div style={{ ...px, marginTop: 10 }}><LockedNote next={wk.nextLabel} /></div>
+        )}
         {list.length === 0 && (
           <div style={{ ...px, marginTop: 20 }}>
             <div className="plate" style={{ padding: 22, textAlign: 'center' }}>
@@ -626,16 +617,18 @@ export function IdeaDetail({ ctx, id }: { ctx: AppCtx; id: string }) {
   const idea = IDEAS.find((i) => i.id === id) ?? IDEAS[0];
   const liked = ctx.favorites.includes(idea.id);
   return (
-    <div className="screen" style={{ paddingBottom: 130 }}>
-      <div className="deck-stick">
-        <div style={{ height: 'calc(84px + var(--safe-top, 0px))' }} />
-        <SingleCard idea={idea} height={360} />
+    <div className="screen" style={{ paddingBottom: 0 }}>
+      {/* Карта занимает всё место над шторкой, шторка прижата к нижнему бару без пустого поля */}
+      <div className="deck-stick" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ height: 'calc(96px + var(--safe-top, 0px))', flex: 'none' }} />
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingBottom: 56 }}>
+          <SingleCard idea={idea} height={360} stacked />
+        </div>
       </div>
-      {/* У картинки внизу плашки «время» и «цена», шторка их не закрывает */}
-      <div className="sheet" style={{ marginTop: idea.image ? -8 : -94 }}>
+      <div className="sheet sheet-fit" style={{ marginTop: -110 }}>
         <div className="sheet-handle" />
         <div style={px}>
-          <h1 className="h2" style={{ margin: 0 }}>{idea.title}</h1>
+          <h1 className="h2 clamp3" style={{ margin: 0 }}>{idea.title}</h1>
           <div className="row-scroll" style={{ marginTop: 10 }}>
             <span className="param">{idea.duration}</span>
             <span className="param">{idea.price}</span>
@@ -657,7 +650,6 @@ export function IdeaDetail({ ctx, id }: { ctx: AppCtx; id: string }) {
             <button className="round-icon-btn" onClick={() => ctx.toast('Ссылка скопирована')} aria-label="Поделиться"><IconShare /></button>
           </div>
         </div>
-        <div style={{ height: 40 }} />
       </div>
     </div>
   );
@@ -1069,62 +1061,137 @@ export function MyHints({ ctx, id }: { ctx: AppCtx; id?: string }) {
 
 /* ================= ИЗБРАННОЕ ================= */
 /* Каскад мини-карт из макета: x/y/поворот в координатах канваса 390px */
-const FAN_POSES = [
-  { x: 55, y: 0, rot: -16 },    // лавандовая, верх-лево
-  { x: 194, y: 30, rot: 12.6 }, // голубая, верх-право
-  { x: 134, y: 46, rot: -10.9 },// розовая, центр
-  { x: 26, y: 100, rot: 4.6 },  // голубая, лево
-  { x: 216, y: 138, rot: -9.2 },// жёлтая, право
-  { x: 114, y: 164, rot: 9.2 }, // розовая, низ
+/* Песочница избранного: до пяти последних лайков разложены вокруг центра.
+   Сдвиг от центра области (px), поворот. Карту можно двигать пальцем, тап переворачивает. */
+const SANDBOX_MAX = 5;
+const SANDBOX_POSES = [
+  { dx: 0, dy: -38, rot: -4 },
+  { dx: -98, dy: -14, rot: -13 },
+  { dx: 98, dy: -6, rot: 11 },
+  { dx: -56, dy: 58, rot: 7 },
+  { dx: 62, dy: 66, rot: -8 },
 ];
+const SB_W = 150, SB_H = 200;
+
+/** Видимая высота холста (в px холста 390×844), её считает App и кладёт в --canvas-h */
+export function canvasHeight(): number {
+  const el = document.querySelector('.phone') as HTMLElement | null;
+  const v = el ? parseFloat(getComputedStyle(el).getPropertyValue('--canvas-h')) : NaN;
+  return Number.isFinite(v) && v > 0 ? v : window.innerHeight;
+}
+
+/** Ручка шторки: тап или свайп вниз/вверх сворачивает и разворачивает шторку */
+function SheetGrip({ collapsed, onToggle }: { collapsed: boolean; onToggle: (v: boolean) => void }) {
+  const y0 = useRef<number | null>(null);
+  return (
+    <button
+      type="button" className="sheet-grip"
+      aria-label={collapsed ? 'Развернуть список' : 'Свернуть список'} aria-expanded={!collapsed}
+      onPointerDown={(e) => { y0.current = e.clientY; }}
+      onPointerUp={(e) => {
+        const dy = y0.current == null ? 0 : e.clientY - y0.current;
+        y0.current = null;
+        if (dy > 24) onToggle(true);
+        else if (dy < -24) onToggle(false);
+        else onToggle(!collapsed);
+      }}
+    >
+      <span className="sheet-handle" style={{ margin: 0, top: 0 }} />
+    </button>
+  );
+}
+
+function SandboxCard({ idea, pose, z, onFront, onOpen }: { idea: Idea; pose: { dx: number; dy: number; rot: number }; z: number; onFront: () => void; onOpen: () => void }) {
+  const [off, setOff] = useState({ x: 0, y: 0 });
+  const [flipped, setFlipped] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const start = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
+  return (
+    <div
+      className="flip-card sandbox-card"
+      style={{
+        left: `calc(50% + ${pose.dx - SB_W / 2}px)`, top: `calc(50% + ${pose.dy - SB_H / 2}px)`,
+        width: SB_W, height: SB_H, zIndex: z,
+        transform: `translate(${off.x}px, ${off.y}px) rotate(${pose.rot + (dragging ? 2 : 0)}deg) scale(${dragging ? 1.04 : 1})`,
+        transition: dragging ? 'none' : 'transform .3s cubic-bezier(.2,.8,.3,1.1)',
+      }}
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        start.current = { x: e.clientX, y: e.clientY, ox: off.x, oy: off.y, moved: false };
+        onFront();
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const st = start.current;
+        if (!st) return;
+        const zoom = parseFloat((document.querySelector('.phone') as HTMLElement | null)?.style.zoom || '1') || 1;
+        const dx = (e.clientX - st.x) / zoom, dy = (e.clientY - st.y) / zoom;
+        if (!st.moved && Math.hypot(dx, dy) < 6) return;
+        st.moved = true;
+        setDragging(true);
+        setOff({ x: st.ox + dx, y: st.oy + dy });
+      }}
+      onPointerUp={() => {
+        const st = start.current;
+        start.current = null;
+        setDragging(false);
+        if (st && !st.moved) setFlipped((f) => !f);
+      }}
+      onPointerCancel={() => { start.current = null; setDragging(false); }}
+      role="button" tabIndex={0} aria-label={`${idea.title}. Нажмите, чтобы перевернуть`}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlipped((f) => !f); } }}
+    >
+      <div className={`flip-inner ${flipped ? 'flipped' : ''}`}>
+        <div className={`flip-face ${cardCls(idea)}`} style={{ borderRadius: 14 }}>
+          <CardFace idea={idea} w={SB_W} inset={12} eager={false} />
+        </div>
+        <div className={`flip-face back deck-card ${catClass(idea.category)}`} style={{ borderRadius: 14, display: 'flex', flexDirection: 'column', padding: '12px 12px 10px' }}>
+          <div style={{ textAlign: 'center' }}><TinyLogo /></div>
+          <div className="font-head" style={{ fontSize: 15, lineHeight: '15px', marginTop: 10, color: 'var(--card-ink)' }}>{idea.title}</div>
+          <div style={{ fontSize: 10, lineHeight: '13px', marginTop: 6, color: 'var(--card-ink)', display: '-webkit-box', WebkitLineClamp: 6, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{idea.description}</div>
+          <button className="sandbox-open" onClick={(e) => { e.stopPropagation(); onOpen(); }}>Открыть</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function Favorites({ ctx }: { ctx: AppCtx }) {
   const [cat, setCat] = useState<Category | 'все'>('все');
   const [priceF, setPriceF] = useState<PriceFilter | null>(null);
   const [durF, setDurF] = useState<DurFilter | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const favs = IDEAS.filter((i) => ctx.favorites.includes(i.id));
   const list = favs.filter((i) => (cat === 'все' || i.category === cat) && matchPrice(i, priceF) && matchDur(i, durF));
-  const fan = favs.slice(0, 6);
-  const fanPoses = FAN_POSES.slice(0, fan.length);
-  const fanHeight = fan.length ? Math.max(...fanPoses.map((p) => p.y)) + 190 : 0;
+  // Наверху — не больше пяти последних лайков: ctx.favorites хранит их в порядке добавления
+  const recent = [...ctx.favorites].reverse()
+    .map((id) => IDEAS.find((i) => i.id === id))
+    .filter((i): i is Idea => !!i)
+    .slice(0, SANDBOX_MAX);
+  const [order, setOrder] = useState<string[]>([]);
+  const zOf = (id: string) => { const k = order.indexOf(id); return k < 0 ? 1 : 10 + k; };
+  const front = (id: string) => setOrder((o) => [...o.filter((x) => x !== id), id]);
+  // В свёрнутом виде шторка уезжает вниз, песочница занимает экран; 236 — видимая часть шторки с заголовком
+  const sandH = collapsed ? Math.max(360, canvasHeight() - 100 - 236) : 340;
+  const toggle = (v: boolean) => { setCollapsed(v); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   return (
     <div className="screen" style={{ paddingBottom: 130 }}>
-      <div style={{ height: 92 }} />
-      {fan.length > 0 && (
-        <div style={{ height: fanHeight, position: 'relative', width: '100%', maxWidth: 390, margin: '0 auto' }}>
-          {fan.map((idea, k) => {
-            const pose = fanPoses[k];
-            return (
-              <button
-                key={idea.id}
-                className={cardCls(idea)}
-                onClick={() => ctx.go({ name: 'idea', id: idea.id })}
-                style={{
-                  position: 'absolute', width: idea.image ? 111 : 150, height: 190, borderRadius: idea.image ? 0 : 10,
-                  left: pose.x + (idea.image ? 19 : 0), top: pose.y,
-                  transform: `rotate(${pose.rot}deg)`, border: 'none', cursor: 'pointer',
-                  zIndex: k + 1,
-                  boxShadow: '0 6px 18px rgba(48,8,9,0.10)',
-                }}
-                aria-label={idea.title}
-              >
-                {idea.image ? <CardImage idea={idea} /> : (<>
-                <Silhouette shape={idea.shape} color={cardShapeColor[idea.category]} />
-                <div style={{ position: 'absolute', top: 10, left: 0, right: 0, textAlign: 'center' }}><TinyLogo /></div>
-                <span className="font-head" style={{ position: 'absolute', inset: '38px 10px 8px', fontSize: 12, lineHeight: '13px', color: 'var(--card-ink)', textAlign: 'center', display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                  {idea.title}
-                </span>
-                </>)}
-              </button>
-            );
-          })}
+      {/* Охранная зона под закреплённой шапкой: карты в неё не заходят */}
+      <div style={{ height: 'calc(100px + var(--safe-top, 0px))', flex: 'none' }} />
+      {recent.length > 0 && (
+        <div className="sandbox" style={{ height: sandH }}>
+          {recent.map((idea, k) => (
+            <SandboxCard key={idea.id} idea={idea} pose={SANDBOX_POSES[k]} z={zOf(idea.id) + (recent.length - k)}
+              onFront={() => front(idea.id)} onOpen={() => ctx.go({ name: 'idea', id: idea.id })} />
+          ))}
         </div>
       )}
-      <div className="sheet" style={{ marginTop: fan.length ? 42 : 0, minHeight: '50dvh' }}>
-        <div className="sheet-handle" />
+      <div className="sheet" style={{ marginTop: recent.length ? 16 : 0, minHeight: '50dvh' }}>
+        {recent.length > 0 ? <SheetGrip collapsed={collapsed} onToggle={toggle} /> : <div className="sheet-handle" />}
         <div style={px}>
           <h1 className="h1" style={{ margin: 0 }}>Всё избранное</h1>
+          {recent.length > 0 && <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--text-2)', marginTop: 6 }}>Наверху — последние {recent.length > 1 ? `${recent.length} ${plural(recent.length, 'лайк', 'лайка', 'лайков')}` : 'лайк'}: двигайте карточки и переворачивайте тапом</div>}
         </div>
         <div className="row-scroll" style={{ ...px, marginTop: 10 }}>
           <FiltersButton onClick={() => setFiltersOpen(true)} active={!!(priceF || durF)} />
@@ -1173,9 +1240,9 @@ export function Favorites({ ctx }: { ctx: AppCtx }) {
 /* ================= МАРШРУТЫ ================= */
 export function RoutePhotoCard({ r, onClick }: { r: (typeof ROUTES)[number]; onClick: () => void }) {
   return (
-    <button style={{ flex: '0 0 196px', width: 196, border: 'none', background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column' }} onClick={onClick}>
+    <button style={{ flex: '0 0 250px', width: 250, border: 'none', background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column' }} onClick={onClick}>
       <div style={{ position: 'relative' }}>
-        <PhotoStub hue={r.hue} src={r.cover ? placeSrc(r.cover) : undefined} style={{ width: 196, height: 200, borderRadius: 24 }} />
+        <PhotoStub hue={r.hue} src={r.cover ? placeSrc(r.cover) : undefined} style={{ width: 250, height: 270, borderRadius: 26 }} />
         <div style={{ position: 'absolute', top: 10, left: 10, right: 10, display: 'flex', gap: 5, flexWrap: 'wrap' }}>
           {[...r.tags, r.price].map((t) => (
             <span key={t} className="photo-pill">{t}</span>
@@ -1184,7 +1251,8 @@ export function RoutePhotoCard({ r, onClick }: { r: (typeof ROUTES)[number]; onC
       </div>
       {/* Сверху строка параметров, ниже название на две строки: при разной длине заголовков ряд не «плывёт», пустое место остаётся снизу */}
       <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--text-2)', marginTop: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.district} · {r.duration}</div>
-      <div style={{ fontSize: 14, fontWeight: 600, marginTop: 2, lineHeight: '18px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{r.short ?? r.title}</div>
+      <div style={{ fontSize: 15, fontWeight: 600, marginTop: 2, lineHeight: '19px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{r.short ?? r.title}</div>
+      <div style={{ fontSize: 12, lineHeight: '16px', marginTop: 4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{r.description}</div>
     </button>
   );
 }
@@ -1194,13 +1262,20 @@ export function Routes({ ctx }: { ctx: AppCtx }) {
   const favs = ROUTES.filter((r) => r.favorite);
   const list = district === 'Все' ? ROUTES : ROUTES.filter((r) => r.district === district);
   const grouped = DISTRICTS.map((d) => ({ d, items: list.filter((r) => r.district === d) })).filter((g) => g.items.length > 0);
+  const [full, setFull] = useState(false);
+  const toggle = (v: boolean) => { setFull(v); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  // На весь экран: шторка уезжает вниз, остаётся только её заголовок над нижним баром
+  const mapH = full ? Math.max(350, canvasHeight() - 150) : 350;
   return (
     <div className="screen" style={{ paddingBottom: 130 }}>
-      <Suspense fallback={<MapStub markers={7} height={350} />}>
-        <StreetMap mode="overview" height={350} onSelectRoute={(id) => ctx.go({ name: 'route', id })} />
-      </Suspense>
+      <div style={{ position: 'relative' }}>
+        <Suspense fallback={<MapStub markers={7} height={mapH} />}>
+          <StreetMap mode="overview" height={mapH} onSelectRoute={(id) => ctx.go({ name: 'route', id })} />
+        </Suspense>
+        <MapExpandButton full={full} onToggle={() => toggle(!full)} />
+      </div>
       <div className="sheet" style={{ marginTop: -40 }}>
-        <div className="sheet-handle" />
+        <SheetGrip collapsed={full} onToggle={toggle} />
         <div style={px}><h1 className="h1" style={{ margin: 0 }}>Избранные маршруты</h1></div>
         <div className="row-scroll" style={{ ...px, marginTop: 19, gap: 10, alignItems: 'flex-start' }}>
           {favs.map((r) => (
@@ -1245,6 +1320,15 @@ export function Routes({ ctx }: { ctx: AppCtx }) {
   );
 }
 
+/** Кнопка «карта на весь экран» в левом нижнем углу карты, над краем шторки */
+function MapExpandButton({ full, onToggle }: { full: boolean; onToggle: () => void }) {
+  return (
+    <button className="circle-btn glass map-expand" onClick={onToggle} aria-label={full ? 'Свернуть карту' : 'Карта на весь экран'} aria-pressed={full}>
+      {full ? <IconCollapse /> : <IconExpand />}
+    </button>
+  );
+}
+
 /* ================= МАРШРУТ: ДЕТАЛЬ ================= */
 /* Фото места: одно — целиком, несколько — стопкой с наклоном; тап открывает все */
 export function PlacePhotos({ names, hue, onOpen }: { names: string[]; hue: number; onOpen: () => void }) {
@@ -1268,7 +1352,7 @@ function PhotoViewer({ names, start, onClose }: { names: string[]; start: number
   const ref = useRef<HTMLDivElement>(null);
   React.useEffect(() => { const el = ref.current; if (el) el.scrollLeft = el.clientWidth * start; }, [start]);
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Фото места" style={{ alignItems: 'center' }}>
+    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Фото места" style={{ justifyContent: 'center' }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: '100%' }}>
         <div ref={ref} style={{ display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none' }}>
           {names.map((n) => (
@@ -1296,18 +1380,25 @@ export function RouteDetail({ ctx, id }: { ctx: AppCtx; id: string }) {
     setActive(i);
     if (scroll) cards.current[i]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   };
+  const [full, setFull] = useState(false);
+  const toggle = (v: boolean) => { setFull(v); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const mapH = full ? Math.max(330, canvasHeight() - 150) : 330;
   return (
     <div className="screen" style={{ paddingBottom: 130 }}>
-      <Suspense fallback={<MapStub markers={route.points.length + 2} route height={330} />}>
-        <StreetMap mode="route" routeId={route.id} active={active} height={330} onSelectPoint={(i) => select(i)} />
-      </Suspense>
+      <div style={{ position: 'relative' }}>
+        <Suspense fallback={<MapStub markers={route.points.length + 2} route height={mapH} />}>
+          <StreetMap mode="route" routeId={route.id} active={active} height={mapH} onSelectPoint={(i) => select(i)} />
+        </Suspense>
+        <MapExpandButton full={full} onToggle={() => toggle(!full)} />
+      </div>
       <div className="sheet" style={{ marginTop: -40 }}>
-        <div className="sheet-handle" />
+        <SheetGrip collapsed={full} onToggle={toggle} />
         <div style={px}>
-          <h1 className="h2" style={{ margin: 0 }}>{route.title}</h1>
+          <h1 className="h2 clamp3" style={{ margin: 0 }}>{route.title}</h1>
           <div className="row-scroll" style={{ marginTop: 14 }}>
             <span className="param">{route.district}</span>
             <span className="param">{route.duration}</span>
+            <span className="param">{route.points.length} {plural(route.points.length, 'точка', 'точки', 'точек')}</span>
             {geo && <span className="param">{geo.km.toString().replace('.', ',')} км пешком</span>}
             <span className="param">{route.price}</span>
           </div>
@@ -1338,19 +1429,23 @@ export function RouteDetail({ ctx, id }: { ctx: AppCtx; id: string }) {
                 onClick={() => select(i, false)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') select(i, false); }}
                 style={{
-                  flex: '0 0 232px', width: 232, padding: 10, scrollSnapAlign: 'start', cursor: 'pointer',
+                  flex: '0 0 280px', width: 280, padding: '16px 14px 10px', scrollSnapAlign: 'start', cursor: 'pointer',
                   display: 'flex', flexDirection: 'column',
                   boxShadow: active === i ? 'inset 0 0 0 2px var(--primary)' : 'none',
                   transition: 'box-shadow .2s ease',
                 }}
               >
-                <div style={{ position: 'relative' }}>
-                  <PlacePhotos names={p.photos ?? (p.photo ? [p.photo] : [])} hue={route.hue + i * 40} onOpen={() => { select(i, false); setViewer({ names: p.photos ?? (p.photo ? [p.photo] : []), start: 0 }); }} />
-                  <span className={`map-pin ${approx ? 'approx' : ''}`} style={{ position: 'absolute', top: 8, left: 8 }}>{i + 1}</span>
+                {/* Сверху текст точки, фото — внизу карточки (как в макете) */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 4px' }}>
+                  <span className={`map-pin ${approx ? 'approx' : ''}`} style={{ position: 'static', flex: 'none' }}>{i + 1}</span>
+                  <span style={{ fontSize: 11, lineHeight: '14px', color: 'var(--text-2)' }}>Точка {i + 1} из {route.points.length}</span>
                 </div>
-                <div className="h3" style={{ margin: '12px 6px 6px', fontSize: 20, lineHeight: '21px' }}>{p.title}</div>
-                <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--text-2)', margin: '0 6px 6px' }}>{p.text}</div>
-                <div style={{ marginTop: 'auto', paddingTop: 6 }}>
+                <div className="h3" style={{ margin: '10px 4px 8px', fontSize: 22, lineHeight: '22px' }}>{p.title}</div>
+                <div style={{ fontSize: 13, lineHeight: '17px', margin: '0 4px 12px' }}>{p.text}</div>
+                <div style={{ marginTop: 'auto' }}>
+                  <PlacePhotos names={p.photos ?? (p.photo ? [p.photo] : [])} hue={route.hue + i * 40} onOpen={() => { select(i, false); setViewer({ names: p.photos ?? (p.photo ? [p.photo] : []), start: 0 }); }} />
+                </div>
+                <div style={{ paddingTop: 6 }}>
                   {approx && <div style={{ fontSize: 10, lineHeight: '13px', color: 'var(--text-2)', margin: '0 6px' }}>Место на карте примерное</div>}
                   {geo?.points[i] && (
                     <button className="link-btn" style={{ padding: '6px' }} onClick={(ev) => { ev.stopPropagation(); openExternal(yandexPoint(geo.points[i])); }}>
@@ -1384,7 +1479,7 @@ export function EventDetailBody({ e }: { e: CityEvent }) {
   const d = weekInfo().day(e.dayOffset);
   return (
     <>
-      <PhotoStub hue={e.hue} src={e.photo ? eventSrc(e.photo) : undefined} style={{ height: 170, borderRadius: 28 }} />
+      <PhotoStub hue={e.hue} src={e.photo ? eventSrc(e.photo) : undefined} style={{ width: '100%', height: 210, borderRadius: 28 }} />
       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 14 }}>
         <span className="param">{d.short}, {e.time}</span>
         <span className="param">{e.price}</span>
@@ -1464,11 +1559,12 @@ function EventSheet({ e, onClose, ctx }: { e: CityEvent; onClose: () => void; ct
   );
 }
 
-export function Events({ ctx }: { ctx: AppCtx }) {
+export function Events({ ctx, id }: { ctx: AppCtx; id?: string }) {
   const wk = weekInfo();
   const [day, setDay] = useState<DayF>('week');
   const [cat, setCat] = useState<string>('все');
-  const [open, setOpen] = useState<CityEvent | null>(null);
+  // Из глобального поиска приходим с id события: сразу открываем его шторку
+  const [open, setOpen] = useState<CityEvent | null>(() => EVENTS.find((x) => x.id === id) ?? null);
 
   const list = useMemo(
     () =>
@@ -1550,21 +1646,24 @@ export function Events({ ctx }: { ctx: AppCtx }) {
 /* ================= ПРОФИЛЬ ================= */
 export function Profile({ ctx }: { ctx: AppCtx }) {
   const [inviteOpen, setInviteOpen] = useState(false);
-  const row = (icon: React.ReactNode, label: string, onClick: () => void) => (
+  // count — счётчик справа: синий кружок для новых уведомлений, серый (muted) — просто количество
+  const row = (icon: React.ReactNode, label: string, onClick: () => void, count?: number, muted = false) => (
     <button key={label} onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', height: 54, background: 'none', border: 'none', cursor: 'pointer', padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>
       <span style={{ color: 'var(--primary)' }}>{icon}</span>
       <span style={{ flex: 1, textAlign: 'left' }}>{label}</span>
+      {!!count && <span className={`row-count${muted ? ' muted' : ''}`}>{count}</span>}
       <span style={{ color: 'var(--stroke)' }}><IconChevron /></span>
     </button>
   );
   const ps = ctx.profile.partnerStatus;
   return (
     <div className="screen" style={{ paddingBottom: 130 }}>
-      <div style={{ height: 130, background: 'radial-gradient(60% 100% at 50% 0%, #C5D6EF 0%, var(--bg) 75%)' }} />
-      <div className="sheet" style={{ marginTop: 0, minHeight: '55dvh', paddingTop: 32 }}>
-        <div style={{ textAlign: 'center', marginTop: 0 }}>
-          {/* Аватарка целиком внутри плашки; фото профиля берётся из ctx.profile.avatar, пока его нет — первая буква имени */}
-          <div className="avatar-fab" style={{ width: 96, height: 96, margin: '0 auto', cursor: 'default' }}>
+      {/* Верх как в макете: голубое свечение под шапкой, белая шторка, аватарка сидит на её краю */}
+      <div style={{ height: 'calc(184px + var(--safe-top, 0px))', flex: 'none', background: 'radial-gradient(70% 90% at 50% 100%, #C5D6EF 0%, rgba(197,214,239,0.35) 45%, var(--bg) 80%)' }} />
+      <div className="sheet" style={{ marginTop: 0, minHeight: '55dvh', paddingTop: 0 }}>
+        <div style={{ textAlign: 'center' }}>
+          {/* Фото профиля берётся из ctx.profile.avatar, пока его нет — первая буква имени */}
+          <div className="avatar-fab" style={{ width: 96, height: 96, margin: '-48px auto 0', cursor: 'default', position: 'relative' }}>
             <span style={{ width: 88, height: 88, fontSize: 34 }}>
               {ctx.profile.avatar ? <img src={ctx.profile.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : ctx.profile.name.charAt(0).toUpperCase()}
             </span>
@@ -1589,7 +1688,9 @@ export function Profile({ ctx }: { ctx: AppCtx }) {
             )}
           </div>
           <div className="plate" style={{ padding: 0, overflow: 'hidden' }}>
-            {row(<IconHeart />, 'Избранное', () => ctx.go({ name: 'favorites' }))}
+            {row(<IconBell />, 'Уведомления', () => ctx.openNotifications(), ctx.unread)}
+            <div style={{ height: 1, background: 'var(--divider)', margin: '0 16px 0 60px' }} />
+            {row(<IconHeart />, 'Избранное', () => ctx.go({ name: 'favorites' }), ctx.favorites.length || undefined, true)}
             <div style={{ height: 1, background: 'var(--divider)', margin: '0 16px 0 60px' }} />
             {row(<IconChat />, 'Мои намёки', () => ctx.go({ name: 'hints' }))}
           </div>
@@ -1863,11 +1964,6 @@ export function Notes({ ctx }: { ctx: AppCtx }) {
               setText(''); setContact(''); ctx.toast('Заметка отправлена на модерацию (демо)');
             }}>
               Разместить за 99 ₽ — демо
-            </button>
-          </div>
-          <div style={{ marginTop: 14 }}>
-            <button style={{ background: 'none', border: 'none', fontSize: 12, color: 'var(--text-2)', cursor: 'pointer', textDecoration: 'underline', padding: 4 }} onClick={() => ctx.back()}>
-              ← Назад
             </button>
           </div>
         </div>

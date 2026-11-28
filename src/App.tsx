@@ -26,6 +26,10 @@ export interface AppCtx {
   hints: Hint[];
   markHeard: (id: string) => void;
   sendHint: (ideaId: string, from: string, to: string) => void;
+  /** Шторка уведомлений (открывается из профиля) */
+  openNotifications: () => void;
+  /** Сколько непрочитанных уведомлений: новые входящие намёки */
+  unread: number;
   /** Открыть форму намёка или, если бесплатные закончились, показать шторку с подпиской */
   startHint: (ideaId: string) => void;
   /** Сколько бесплатных намёков осталось (null — подписка, лимита нет) */
@@ -186,16 +190,19 @@ export default function App() {
     register: (name, email) => { setProfile({ name, email }); setRegistered(true); },
     invitePartner: (email) => setProfile((p) => ({ ...p, partner: email })),
     toast,
+    openNotifications: () => setNotifOpen(true),
+    unread: hints.filter((h) => h.dir === 'in' && h.status === 'отправлен').length,
     admin,
     saveAdmin: (next) => { if (!saveAdmin(next)) toast('Не хватило места в браузере: уберите лишнюю картинку'); applyAdmin(next); setAdmin(next); },
   }), [go, back, favorites, hints, subscribed, freeUsed, profile, registered, toast, admin]);
 
+  // Внизу: Главная, Маршруты, Заметки, Афиша и профиль. Избранное и поиск — в шапке, уведомления и намёки — в профиле
   const navActive: NavKey =
     route.name === 'home' || route.name === 'idea' || route.name === 'hint' || route.name === 'hint-sent' ? 'home'
-    : route.name === 'hints' || route.name === 'hint-view' ? 'hints'
-    : route.name === 'favorites' ? 'favorites'
     : route.name === 'routes' || route.name === 'route' ? 'routes'
+    : route.name === 'notes' ? 'notes'
     : route.name === 'events' ? 'events'
+    : route.name === 'favorites' ? 'none'
     : 'profile';
 
   const deskAdmin = route.name === 'admin' && !!profile.isAdmin && wide;
@@ -204,14 +211,13 @@ export default function App() {
     k === 'home' ? go({ name: 'home' })
     : k === 'routes' ? go({ name: 'routes' })
     : k === 'events' ? go({ name: 'events' })
-    : k === 'favorites' ? go({ name: 'favorites' })
-    : k === 'hints' ? go({ name: 'hints' })
+    : k === 'notes' ? go({ name: 'notes' })
     : go({ name: 'profile' });
 
   return (
     <div className="stage">
     <div className="phone">
-      {route.name !== 'auth' && route.name !== 'invite' && route.name !== 'accept' && !deskAdmin && <Header mini={route.name === 'routes' || route.name === 'route'} routeKey={route.name} onBell={() => setNotifOpen(true)} onSearch={() => setSearchOpen(true)} />}
+      {route.name !== 'auth' && route.name !== 'invite' && route.name !== 'accept' && !deskAdmin && <Header mini={route.name === 'routes' || route.name === 'route'} favActive={route.name === 'favorites'} onFavorites={() => go({ name: 'favorites' })} onSearch={() => setSearchOpen(true)} />}
 
       {route.name === 'auth' && <Auth ctx={ctx} />}
       {route.name === 'invite' && <Invite ctx={ctx} />}
@@ -225,7 +231,7 @@ export default function App() {
       {route.name === 'favorites' && <Favorites ctx={ctx} />}
       {route.name === 'routes' && <Routes ctx={ctx} />}
       {route.name === 'route' && <RouteDetail ctx={ctx} id={route.id!} />}
-      {route.name === 'events' && <Events ctx={ctx} />}
+      {route.name === 'events' && <Events ctx={ctx} id={route.id} />}
       {route.name === 'profile' && <Profile ctx={ctx} />}
       {route.name === 'account' && <Account ctx={ctx} />}
       {route.name === 'paywall' && <Paywall ctx={ctx} />}
@@ -236,7 +242,7 @@ export default function App() {
       {showNav && (
         <>
           <div className="fade-bottom" />
-          <BottomNav active={navActive} go={goNav} initial={profile.name.charAt(0).toUpperCase()} avatar={profile.avatar} newHints={hints.filter((h) => h.dir === 'in' && h.status === 'отправлен').length} />
+          <BottomNav active={navActive} go={goNav} initial={profile.name.charAt(0).toUpperCase()} avatar={profile.avatar} unread={ctx.unread} />
         </>
       )}
 
@@ -244,11 +250,11 @@ export default function App() {
       {notifOpen && (
         <div className="modal-backdrop" onClick={() => setNotifOpen(false)} role="dialog" aria-modal="true">
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="h3" style={{ margin: '14px 0 12px' }}>Уведомления</div>
-            <div style={{ display: 'grid', gap: 10 }}>
+            <div className="h3" style={{ margin: '0 0 16px' }}>Уведомления</div>
+            <div style={{ display: 'grid', gap: 8 }}>
               {hints.find((h) => h.dir === 'in' && h.status === 'отправлен') && (
                 <button
-                  className="plate" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 14, border: 'none', textAlign: 'left', width: '100%', cursor: 'pointer', boxShadow: 'inset 0 0 0 2px var(--primary)' }}
+                  className="plate notif" style={{ border: 'none', textAlign: 'left', width: '100%', cursor: 'pointer', boxShadow: 'inset 0 0 0 2px var(--primary)' }}
                   onClick={() => { const h = hints.find((x) => x.dir === 'in' && x.status === 'отправлен'); setNotifOpen(false); if (h) go({ name: 'hint-view', id: h.id }); }}
                 >
                   <span style={{ color: 'var(--primary)' }}><IconBell /></span>
@@ -258,14 +264,14 @@ export default function App() {
                   </div>
                 </button>
               )}
-              <div className="plate" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 14 }}>
+              <div className="plate notif">
                 <span style={{ color: 'var(--primary)' }}><IconBell /></span>
                 <div style={{ fontSize: 13, lineHeight: '17px' }}>
                   <b>Обновление недели:</b> новые карточки в категориях «Еда» и «Релакс», новый маршрут по Коломне.
                   <div style={{ fontSize: 10, color: 'var(--text-2)', marginTop: 4 }}>07.11.2026</div>
                 </div>
               </div>
-              <div className="plate" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 14 }}>
+              <div className="plate notif">
                 <span style={{ color: 'var(--primary)' }}><IconBell /></span>
                 <div style={{ fontSize: 13, lineHeight: '17px' }}>
                   <b>Ваш намёк услышан!</b> Партнёр открыл письмо про фотосессию в «наедине».
@@ -273,7 +279,7 @@ export default function App() {
                 </div>
               </div>
             </div>
-            <button className="btn-ghost" style={{ width: '100%', marginTop: 14 }} onClick={() => setNotifOpen(false)}>Закрыть</button>
+            <button className="btn-ghost" style={{ width: '100%', marginTop: 16 }} onClick={() => setNotifOpen(false)}>Закрыть</button>
           </div>
         </div>
       )}
@@ -282,7 +288,7 @@ export default function App() {
       {weekOpen && (
         <div className="modal-backdrop" onClick={closeWeek} role="dialog" aria-modal="true" aria-label="Карточки на неделю">
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="h3" style={{ margin: '14px 0 8px' }}>Карточки на неделю</div>
+            <div className="h3" style={{ margin: '0 0 8px' }}>Карточки на неделю</div>
             <p style={{ fontSize: 13, lineHeight: '17px', margin: 0 }}>
               Здесь четыре идеи на {wk.label}. Смахните карточку влево или вправо, чтобы увидеть следующую, или нажмите на неё, чтобы открыть подробности. Новые карточки откроем {wk.nextLabel}.
             </p>
@@ -317,27 +323,53 @@ export default function App() {
 }
 
 import { useState as useStateS } from 'react';
-import { IDEAS } from './data';
+import { EVENTS, IDEAS, NOTES, ROUTES, categoryLabel } from './data';
 import { IdeaTile } from './ui';
 
+/* Глобальный поиск: карточки, маршруты, афиша и заметки на полях */
+const norm = (v: string) => v.toLowerCase().replace(/ё/g, 'е');
 function SearchModal({ onClose, ctx }: { onClose: () => void; ctx: AppCtx }) {
   const [q, setQ] = useStateS('');
-  const res = q.trim()
-    ? IDEAS.filter((i) => i.title.toLowerCase().includes(q.trim().toLowerCase()))
-    : IDEAS;
+  const t = norm(q.trim());
+  const hit = (...xs: (string | undefined)[]) => !t || xs.some((x) => x && norm(x).includes(t));
+  const ideas = IDEAS.filter((i) => hit(i.title, i.description, categoryLabel(i.category), i.place, i.metro));
+  const routes = ROUTES.filter((r) => hit(r.title, r.short, r.description, r.district, ...r.tags, ...r.points.map((p) => p.title)));
+  const events = EVENTS.filter((e) => hit(e.title, e.place, e.description, e.category));
+  const notes = NOTES.filter((n) => hit(n.author, n.text));
+  const total = ideas.length + routes.length + events.length + notes.length;
+  const open = (fn: () => void) => { onClose(); fn(); };
+  const head = (title: string, n: number) => <div className="search-head">{title} <span>{n}</span></div>;
+  const rowBtn = (key: string, title: string, sub: string, onClick: () => void) => (
+    <button key={key} className="plate search-row" onClick={onClick}>
+      <span className="search-row-title">{title}</span>
+      <span className="search-row-sub">{sub}</span>
+    </button>
+  );
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" style={{ position: 'static', margin: '6px auto 14px' }} />
-        <div className="h3" style={{ marginBottom: 12 }}>Поиск по картотеке</div>
-        <input className="input" autoFocus placeholder="Например: пицца, фотосессия, геокэшинг" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginTop: 14 }}>
-          {res.length === 0 && <div style={{ gridColumn: '1/-1', fontSize: 13, color: 'var(--text-2)', padding: '8px 0' }}>Ничего не нашлось. Попробуйте «пицца» или «фотосессия».</div>}
-          {res.map((i) => (
-            <IdeaTile key={i.id} idea={i} onClick={() => { onClose(); ctx.go({ name: 'idea', id: i.id }); }} />
-          ))}
-        </div>
-        <button className="btn-ghost" style={{ width: '100%', marginTop: 14 }} onClick={onClose}>Закрыть</button>
+    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Поиск">
+      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ minHeight: '60%' }}>
+        <div className="h3" style={{ marginBottom: 12 }}>Поиск</div>
+        <input className="input" type="search" autoFocus placeholder="Идеи, маршруты, афиша, заметки" value={q} onChange={(e) => setQ(e.target.value)} />
+        {total === 0 && <div style={{ fontSize: 13, color: 'var(--text-2)', padding: '16px 0 4px' }}>Ничего не нашлось. Попробуйте «пицца», «Петроградка» или «концерт».</div>}
+        {ideas.length > 0 && (<>
+          {head('Карточки', ideas.length)}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+            {ideas.map((i) => <IdeaTile key={i.id} idea={i} onClick={() => open(() => ctx.go({ name: 'idea', id: i.id }))} />)}
+          </div>
+        </>)}
+        {routes.length > 0 && (<>
+          {head('Маршруты', routes.length)}
+          <div style={{ display: 'grid', gap: 6 }}>{routes.map((r) => rowBtn(r.id, r.title, `${r.district} · ${r.duration}`, () => open(() => ctx.go({ name: 'route', id: r.id }))))}</div>
+        </>)}
+        {events.length > 0 && (<>
+          {head('Афиша', events.length)}
+          <div style={{ display: 'grid', gap: 6 }}>{events.map((e) => rowBtn(e.id, e.title, `${e.place} · ${e.time}`, () => open(() => ctx.go({ name: 'events', id: e.id }))))}</div>
+        </>)}
+        {notes.length > 0 && (<>
+          {head('Заметки на полях', notes.length)}
+          <div style={{ display: 'grid', gap: 6 }}>{notes.map((n) => rowBtn(n.id, n.author, n.text, () => open(() => ctx.go({ name: 'notes' }))))}</div>
+        </>)}
+        <button className="btn-ghost" style={{ width: '100%', marginTop: 16 }} onClick={onClose}>Закрыть</button>
       </div>
     </div>
   );

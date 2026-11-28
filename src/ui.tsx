@@ -171,58 +171,38 @@ export const catClass = (c: Category) => `cat-${c}`;
 export const catLabel = (c: Category) => categoryLabel(c);
 
 /* ---------- Шапка (всегда зафиксирована сверху) ---------- */
-export function Header({ onBell, onSearch, mini = false, routeKey = '' }: { onBell: () => void; onSearch: () => void; mini?: boolean; routeKey?: string }) {
-  // Шапка не должна закрывать контент:
-  // — на экранах с картой остаются две маленькие кнопки без плашки и логотипа (mini);
-  // — на остальных при прокрутке вниз шапка уезжает вверх, при прокрутке вверх возвращается;
-  // — стеклянная плашка появляется только когда под ней уже есть контент.
-  const [scrolled, setScrolled] = React.useState(false);
-  const [hidden, setHidden] = React.useState(false);
-  React.useEffect(() => {
-    let last = window.scrollY;
-    const on = () => {
-      const y = window.scrollY;
-      setScrolled(y > 6);
-      const d = y - last;
-      if (y < 80) setHidden(false);
-      else if (d > 8) setHidden(true);
-      else if (d < -8) setHidden(false);
-      if (Math.abs(d) > 8 || y < 80) last = y;
-    };
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
-  }, [routeKey]);
+export function Header({ onFavorites, onSearch, mini = false, favActive = false }: { onFavorites: () => void; onSearch: () => void; mini?: boolean; favActive?: boolean }) {
+  // Бар закреплён: кнопки и логотип видны всегда. Слева — избранное, справа — поиск по всему приложению.
   return (
-    <div className={`app-header${mini ? ' mini' : ''}${hidden ? ' away' : ''}`}>
-      {!mini && <div className={`app-header-glass ${scrolled ? 'on' : ''}`} aria-hidden="true" />}
-      <button className="circle-btn glass" onClick={onBell} aria-label="Уведомления" style={{ position: 'relative', pointerEvents: 'auto' }}>
-        <IconBell />
-        <span className="bell-dot" />
+    <div className={`app-header${mini ? ' mini' : ''}`}>
+      {!mini && <div className="app-header-glass on" aria-hidden="true" />}
+      <button className={`circle-btn glass${favActive ? ' on' : ''}`} onClick={onFavorites} aria-label="Избранное" aria-pressed={favActive} style={{ pointerEvents: 'auto', color: favActive ? 'var(--primary)' : undefined }} data-onb="nav-favorites">
+        <IconHeart filled={favActive} />
       </button>
       {!mini && <div style={{ paddingTop: 4, position: 'relative' }}><Logo /></div>}
-      <button className="circle-btn glass" onClick={onSearch} aria-label="Поиск" style={{ pointerEvents: 'auto' }}><IconSearch /></button>
+      <button className="circle-btn glass" onClick={onSearch} aria-label="Поиск по приложению" style={{ pointerEvents: 'auto' }}><IconSearch /></button>
     </div>
   );
 }
 
-/* ---------- Нижняя навигация ---------- */
-export type NavKey = 'home' | 'routes' | 'events' | 'favorites' | 'hints' | 'profile';
-export function BottomNav({ active, go, initial, avatar, newHints = 0 }: { active: NavKey; go: (k: NavKey) => void; initial: string; avatar?: string; newHints?: number }) {
+/* ---------- Нижняя навигация: Главная, Маршруты, Заметки, Афиша + профиль ---------- */
+export const IconNote = () => ic(<><path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" /><path d="M20 15h-4a1 1 0 0 0-1 1v4" /><path d="M8 9h8M8 13h5" /></>);
+export type NavKey = 'home' | 'routes' | 'notes' | 'events' | 'profile' | 'none';
+export function BottomNav({ active, go, initial, avatar, unread = 0 }: { active: NavKey; go: (k: NavKey) => void; initial: string; avatar?: string; unread?: number }) {
+  const item = (k: NavKey, label: string, icon: React.ReactNode) => (
+    <button className={`nav-ic ${active === k ? 'active' : ''}`} onClick={() => go(k)} aria-label={label} title={label} aria-current={active === k ? 'page' : undefined}>{icon}</button>
+  );
   return (
     <nav className="navbar" aria-label="Основная навигация">
       <div className="navbar-pill glass">
-        <button className={`nav-ic ${active === 'home' ? 'active' : ''}`} onClick={() => go('home')} aria-label="Каталог" title="Каталог"><IconCards /></button>
-        <button className={`nav-ic ${active === 'routes' ? 'active' : ''}`} onClick={() => go('routes')} aria-label="Маршруты" title="Маршруты"><IconRoute /></button>
-        <button className={`nav-ic ${active === 'events' ? 'active' : ''}`} onClick={() => go('events')} aria-label="Афиша недели" title="Афиша недели"><IconCalendar /></button>
-        <button className={`nav-ic ${active === 'favorites' ? 'active' : ''}`} onClick={() => go('favorites')} aria-label="Избранное" title="Избранное" data-onb="nav-favorites"><IconChatHeart /></button>
-        <button className={`nav-ic ${active === 'hints' ? 'active' : ''}`} onClick={() => go('hints')} aria-label={newHints > 0 ? `Намёки, новых: ${newHints}` : 'Намёки'} title="Намёки" style={{ position: 'relative' }} data-onb="nav-hints">
-          <IconMail />
-          {newHints > 0 && <span className="nav-dot" aria-hidden="true" />}
-        </button>
+        {item('home', 'Главная', <IconCards />)}
+        {item('routes', 'Маршруты', <IconRoute />)}
+        {item('notes', 'Заметки', <IconNote />)}
+        {item('events', 'Афиша', <IconCalendar />)}
       </div>
-      <button className="avatar-fab" onClick={() => go('profile')} aria-label="Профиль">
+      <button className="avatar-fab" onClick={() => go('profile')} aria-label={unread > 0 ? `Профиль, новых уведомлений: ${unread}` : 'Профиль'} style={{ position: 'relative' }} data-onb="nav-profile">
         <span>{avatar ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initial}</span>
+        {unread > 0 && <i className="fab-dot" aria-hidden="true" />}
       </button>
     </nav>
   );
@@ -240,6 +220,25 @@ export function LockedTile() {
     </div>
   );
 }
+
+/* ---------- Закрытые карточки: одна плашка с объяснением вместо пустых плиток ---------- */
+export function LockedNote({ next }: { next: string }) {
+  return (
+    <div className="locked-note" role="note">
+      <span className="lock-badge" style={{ flex: 'none' }}><IconLock /></span>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, lineHeight: '18px' }}>Новые карточки откроем {next}</div>
+        <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--text-2)', marginTop: 4 }}>
+          Каждый понедельник в картотеке появляются новые идеи для свиданий. Открытые карточки остаются с вами.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const IconReplay = () => ic(<><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></>);
+export const IconExpand = () => ic(<><path d="M15 4h5v5" /><path d="M9 20H4v-5" /><path d="M20 4l-6 6" /><path d="M4 20l6-6" /></>);
+export const IconCollapse = () => ic(<><path d="M14 10h5" /><path d="M14 10V5" /><path d="M10 14H5" /><path d="M10 14v5" /><path d="M14 10l6-6" /><path d="M10 14l-6 6" /></>);
 
 /* ---------- Плитка идеи ---------- */
 export function IdeaTile({ idea, onClick }: { idea: { id: string; title: string; category: Category; shape: string; image?: string }; onClick: () => void }) {

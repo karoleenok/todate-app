@@ -8,7 +8,7 @@ const STEPS: { key: StepKey; target?: string; title: string; text: string }[] = 
   { key: 'swipe', target: 'deck', title: 'Листайте карточки', text: 'Смахните карточку влево или вправо. Направление не важно.' },
   { key: 'open', target: 'deck', title: 'Откройте идею', text: 'Нажмите на карточку: внутри время, цена, метро и кнопка «Намекнуть».' },
   { key: 'heart', target: 'heart', title: 'Сохраните понравившееся', text: 'Нажмите на сердечко. Карточка попадёт в избранное.' },
-  { key: 'hints', target: 'nav-hints', title: 'Здесь живут намёки', text: 'Нажмите на конверт. Тут и те, что вы отправили, и те, что пришли вам.' },
+  { key: 'hints', target: 'nav-profile', title: 'Намёки и уведомления — в профиле', text: 'Нажмите на аватарку. Там уведомления, избранное и ваши намёки.' },
   { key: 'done', title: 'Готово', text: '' },
 ];
 
@@ -35,7 +35,7 @@ export default function Onboarding({ ctx, route, onClose }: { ctx: AppCtx; route
     if (step.key === 'heart' && ctx.favorites.join(',') !== favs0.current) window.setTimeout(next, 350);
   }, [step.key, ctx.favorites]);
   // шаг 4: вкладка намёков
-  useEffect(() => { if (step.key === 'hints' && route.name === 'hints') window.setTimeout(next, 250); }, [step.key, route.name]);
+  useEffect(() => { if (step.key === 'hints' && route.name === 'profile') window.setTimeout(next, 250); }, [step.key, route.name]);
   // если новичок ушёл с нужного экрана, возвращаем его на шаг назад по смыслу
   useEffect(() => {
     if (step.key === 'swipe' && route.name !== 'home') ctx.go({ name: 'home' });
@@ -91,7 +91,7 @@ export default function Onboarding({ ctx, route, onClose }: { ctx: AppCtx; route
               aria-hidden="true"
               style={{
                 position: 'fixed', left: box.x - pad, top: box.y - pad, width: box.w + pad * 2, height: box.h + pad * 2,
-                borderRadius: step.target === 'nav-hints' ? 999 : 28, boxShadow: '0 0 0 9999px rgba(20,24,40,.5), 0 0 0 3px var(--primary) inset',
+                borderRadius: step.target === 'nav-profile' ? 999 : 28, boxShadow: '0 0 0 9999px rgba(20,24,40,.5), 0 0 0 3px var(--primary) inset',
                 transition: 'left .25s ease, top .25s ease, width .25s ease, height .25s ease', pointerEvents: 'none',
               }}
             />

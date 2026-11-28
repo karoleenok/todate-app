@@ -227,7 +227,7 @@ body {
 .tile:active { transform: scale(0.97); }
 .tile .tile-label {
   position: absolute; left: 12px; right: 12px; bottom: 15px;
-  font-size: 13px; line-height: 17px; text-align: center; color: var(--text);
+  font-size: 14px; line-height: 18px; font-weight: 500; text-align: center; color: var(--text);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 /* На плитках текст тёмный на всех категориях (из макета) */
@@ -342,17 +342,29 @@ body {
 .row-scroll { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .row-scroll::-webkit-scrollbar { display: none; }
 
-/* Модалка */
+/* Модалка.
+   Холст .phone масштабируется через zoom, и в Safari/Telegram fixed-слой с inset: 0 получает ширину экрана,
+   умноженную на zoom: шторка вылезала за правый край, скругления «уезжали».
+   Поэтому слой привязан к колонке 390 по центру (как шапка и навбар), а высота берётся из --canvas-h. */
 .modal-backdrop {
-  position: fixed; inset: 0; background: rgba(20, 24, 40, 0.45);
-  z-index: 60; display: flex; align-items: flex-end; justify-content: center;
+  position: fixed; top: 0; left: 50%; transform: translateX(-50%);
+  width: 390px; max-width: 100%; height: var(--canvas-h, 100dvh);
+  background: rgba(20, 24, 40, 0.45);
+  z-index: 60; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
 }
+/* Ручка шторки — снаружи, над её краем */
+.modal-backdrop:has(> .modal-sheet)::before {
+  content: ''; flex: none; width: 54px; height: 4px; border-radius: 2px;
+  background: rgba(255, 255, 255, 0.85); margin-bottom: 8px;
+}
+.modal-sheet .sheet-handle { display: none; }
 .modal-sheet {
-  width: min(430px, 100%); background: var(--surface);
-  border-radius: 40px 40px 0 0; padding: 8px 30px 34px;
+  width: 100%; box-sizing: border-box; background: var(--surface);
+  border-radius: 40px 40px 0 0; padding: 26px 24px calc(30px + var(--safe-bottom, 0px));
   animation: sheetUp .25s ease-out;
-  max-height: 88dvh; overflow-y: auto;
+  max-height: calc(var(--canvas-h, 100dvh) * 0.88); overflow-y: auto;
 }
+.modal-sheet > .h3:first-child, .modal-sheet > h2:first-child { margin-top: 0 !important; }
 @keyframes sheetUp { from { transform: translateY(60px); opacity: .4; } to { transform: translateY(0); opacity: 1; } }
 
 /* Тост */
@@ -396,6 +408,54 @@ body {
 .app-header.mini .circle-btn svg { transform: scale(.88); }
 .app-header.mini .bell-dot { top: 9px; right: 11px; }
 @media (prefers-reduced-motion: reduce) { .app-header { transition: none; } }
+
+/* ---------- Плашка «новые карточки откроем…» ---------- */
+.locked-note {
+  display: flex; gap: 14px; align-items: center; padding: 14px 16px;
+  border-radius: var(--r-plate);
+  background: linear-gradient(165deg, rgba(112, 156, 221, 0.16), rgba(146, 154, 223, 0.24));
+  border: 1px dashed rgba(112, 156, 221, 0.55);
+}
+.locked-note .lock-badge { width: 44px; height: 44px; }
+
+/* Уведомление: иконка по верхней строке, ровные внутренние отступы */
+.plate.notif { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; }
+.plate.notif > span:first-child { flex: none; margin-top: -1px; }
+
+/* Компактная кнопка внутри карточки */
+.btn-compact { height: 40px; padding: 0 16px; font-size: 13px; gap: 6px; white-space: nowrap; }
+.btn-compact svg { width: 18px; height: 18px; }
+
+/* Заголовок не длиннее трёх строк */
+.clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Карта под карточкой идеи: «колода», из которой её достали */
+.card-under { box-shadow: 0 6px 18px rgba(48, 8, 9, 0.08); filter: saturate(.8) brightness(1.06); opacity: .75; }
+
+/* Шторка, прижатая к нижнему бару: без растяжки на весь экран */
+.screen > .sheet.sheet-fit:last-child {
+  flex: none; margin-bottom: 0;
+  padding-bottom: calc(104px + var(--safe-bottom, 0px));
+}
+
+/* ---------- Песочница избранного ---------- */
+.sandbox { position: relative; width: 100%; max-width: 390px; margin: 0 auto; transition: height .35s cubic-bezier(.3,.8,.25,1); touch-action: pan-y; }
+.sandbox-card { position: absolute; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; filter: drop-shadow(0 8px 16px rgba(48, 8, 9, 0.12)); }
+.sandbox-card .flip-face { overflow: hidden; }
+.sandbox-open {
+  margin-top: auto; align-self: center; height: 28px; padding: 0 14px; border-radius: 999px; border: none;
+  background: rgba(255, 255, 255, 0.9); color: var(--text); font-size: 11px; font-weight: 600; cursor: pointer;
+}
+
+/* Ручка шторки, которая сворачивает её вниз: большая зона нажатия над краем */
+.sheet-grip {
+  display: flex; justify-content: center; align-items: center; width: 100%; height: 30px;
+  margin: -24px 0 14px; padding: 0; background: none; border: none; cursor: pointer; position: relative; z-index: 1;
+  touch-action: none;
+}
+
+/* Кнопка «карта на весь экран» */
+.map-expand { position: absolute; left: 16px; bottom: 74px; z-index: 5; width: 44px; height: 44px; }
 
 /* ---------- Закрытая плитка ---------- */
 .tile-locked { cursor: default; container-type: inline-size; background: none; }
@@ -608,3 +668,17 @@ a.sticker { text-decoration: none; }
 .sticker-text { font-size: 12px; line-height: 16px; margin: 6px 0 10px; overflow-wrap: anywhere; }
 .sticker-contact { font-size: 12px; line-height: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .sticker { transition: none; } }
+
+/* Точка новых уведомлений на аватарке */
+.fab-dot { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px #fff; }
+
+/* Счётчик в строке профиля */
+.row-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--primary); color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; margin-right: 4px; box-sizing: border-box; }
+.row-count.muted { background: #fff; color: var(--text-2); }
+
+/* Глобальный поиск */
+.search-head { font-size: 13px; font-weight: 600; margin: 18px 0 8px; }
+.search-head span { color: var(--text-2); font-weight: 500; margin-left: 4px; }
+.search-row { display: flex; flex-direction: column; gap: 3px; width: 100%; border: none; text-align: left; cursor: pointer; padding: 12px 16px; }
+.search-row-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.search-row-sub { font-size: 12px; line-height: 16px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,7 +1,7 @@
 /* Админка: карточки идей. Колода недели (первые четыре) и остальная картотека, редактор с предпросмотром. */
 import { useState } from 'react';
 import type { AppCtx } from './App';
-import { CATEGORIES, IDEAS, cardSrc, categoryLabel, type Category, type Idea } from './data';
+import { CATEGORIES, DESC_MIN, IDEAS, TITLE_MAX, cardSrc, categoryLabel, type Category, type Idea } from './data';
 import { BASE, newId, type AdminState, type IdeaPatch } from './store';
 import { SingleCard } from './screens';
 import { Chips, DangerButton, EditLayout, Empty, Field, ImageField, Preview, SectionTitle, Shell, Tag, area, useDesk } from './adminUi';
@@ -93,7 +93,9 @@ export function CardEditor({ ctx, id, save }: { ctx: AppCtx; id: string; save: (
 
   if (!isNew && !base) return <Shell ctx={ctx} title="Не найдено" back><p style={{ fontSize: 13 }}>Карточки нет или она скрыта.</p></Shell>;
 
-  const valid = f.title.trim().length >= 3 && (!isNew || !!img);
+  const titleLen = f.title.trim().length;
+  const descLen = f.description.trim().length;
+  const valid = titleLen >= 3 && titleLen <= TITLE_MAX && descLen >= DESC_MIN;
   const clean = (): IdeaPatch => ({
     title: f.title.trim(), duration: f.duration.trim(), price: f.price.trim(), metro: f.metro.trim() || undefined,
     place: f.place.trim() || undefined, address: f.address.trim() || undefined, description: f.description.trim() || undefined,
@@ -122,9 +124,9 @@ export function CardEditor({ ctx, id, save }: { ctx: AppCtx; id: string; save: (
   const form = (
     <div className={desk ? 'adm-form' : undefined}>
       <ImageField id="c-img" label="Картинка карточки" opts={CARD_IMG} value={img} onChange={setImg} src={cardSrc} previewW={66}
-        hint="PNG, JPG или WebP, пропорции 795×1365 (как в Figma). Скруглённые углы добавим сами. Без картинки карточка рисуется из заголовка." />
+        hint="Необязательно. Без картинки карточка рисуется из заголовка в цвете категории — так и задумано. Картинка заменяет карточку целиком, поэтому на ней не должно быть времени и цены." />
       <Field id="c-cat" wide label="Категория"><Chips options={CATEGORIES} value={cat} onChange={setCat} /></Field>
-      <Field id="f-title" wide label="Заголовок"><input id="f-title" className="input" value={f.title} onChange={set('title')} maxLength={160} /></Field>
+      <Field id="f-title" wide label="Заголовок" hint={`Коротко, до ${TITLE_MAX} знаков: он же текст на карточке. Сейчас ${titleLen}.`}><input id="f-title" className="input" value={f.title} onChange={set('title')} maxLength={TITLE_MAX} /></Field>
       <div className="adm-pair" style={{ display: desk ? 'contents' : 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <Field id="f-dur" label="Длительность"><input id="f-dur" className="input" value={f.duration} onChange={set('duration')} maxLength={30} /></Field>
         <Field id="f-price" label="Цена"><input id="f-price" className="input" value={f.price} onChange={set('price')} maxLength={30} /></Field>
@@ -132,7 +134,7 @@ export function CardEditor({ ctx, id, save }: { ctx: AppCtx; id: string; save: (
       <Field id="f-metro" label="Метро"><input id="f-metro" className="input" placeholder="м. Площадь Восстания" value={f.metro} onChange={set('metro')} maxLength={50} /></Field>
       <Field id="f-place" label="Название места"><input id="f-place" className="input" value={f.place} onChange={set('place')} maxLength={80} /></Field>
       <Field id="f-addr" wide label="Адрес"><input id="f-addr" className="input" value={f.address} onChange={set('address')} maxLength={120} /></Field>
-      <Field id="f-desc" wide label="Описание"><textarea id="f-desc" style={area} value={f.description} onChange={set('description')} maxLength={600} /></Field>
+      <Field id="f-desc" wide label="Описание" hint={`Обязательно, от ${DESC_MIN} знаков: что делать, как устроить свидание, чем оно запомнится. Сейчас ${descLen}.`}><textarea id="f-desc" style={area} value={f.description} onChange={set('description')} maxLength={900} /></Field>
       <Field id="f-secret" wide label="Секрет для второй половинки" hint="Видит только получатель намёка. Отправитель не увидит его нигде. Текст выводим как простой текст.">
         <textarea id="f-secret" style={area} value={f.secret} onChange={set('secret')} maxLength={400} />
       </Field>
@@ -141,7 +143,7 @@ export function CardEditor({ ctx, id, save }: { ctx: AppCtx; id: string; save: (
         {!isNew && (
           <DangerButton label={isAdded ? 'Удалить карточку' : 'Скрыть карточку'} confirm={isAdded ? 'Да, удалить' : 'Да, скрыть'} onConfirm={remove} />
         )}
-        {isNew && !img && <span style={{ fontSize: 12, color: 'var(--text-2)', alignSelf: 'center' }}>Для новой карточки нужна картинка.</span>}
+        {!valid && <span style={{ fontSize: 12, color: 'var(--text-2)', alignSelf: 'center' }}>{titleLen < 3 ? 'Добавьте заголовок.' : descLen < DESC_MIN ? `Описание обязательно: ещё ${DESC_MIN - descLen} знаков.` : ''}</span>}
       </div>
     </div>
   );
@@ -149,9 +151,9 @@ export function CardEditor({ ctx, id, save }: { ctx: AppCtx; id: string; save: (
   const preview = (
     <Preview>
       <div style={{ padding: '6px 0 10px' }}>
-        <SingleCard idea={draft} height={380} />
+        <SingleCard idea={draft} height={380} stacked />
         <div style={{ padding: '0 24px' }}>
-          <div className="h2" style={{ margin: '14px 0 0' }}>{f.title || 'Заголовок карточки'}</div>
+          <div className="h2 clamp3" style={{ margin: '14px 0 0' }}>{f.title || 'Заголовок карточки'}</div>
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 10 }}>
             <span className="param">{f.duration || '—'}</span>
             <span className="param">{f.price || '—'}</span>

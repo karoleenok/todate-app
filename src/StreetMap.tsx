@@ -192,8 +192,16 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
     if (a && !map.getBounds().contains([a.lat, a.lng])) map.panTo([a.lat, a.lng]);
   }, [mode, pickPoints, pickActive]);
 
+  // Карту разворачивают на весь экран: после смены высоты Leaflet должен пересчитать размер
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const t = window.setTimeout(() => map.invalidateSize({ pan: false }), 380);
+    return () => window.clearTimeout(t);
+  }, [height]);
+
   return (
-    <div className="street-map" style={{ height }}>
+    <div className="street-map" style={{ height, transition: 'height .35s cubic-bezier(.3,.8,.25,1)' }}>
       <div ref={host} style={{ position: 'absolute', inset: 0 }} role="application" aria-label="Карта маршрута" />
       <div className="map-attr">
         © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · OpenFreeMap
