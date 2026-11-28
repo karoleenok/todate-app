@@ -126,6 +126,7 @@ export default function App() {
       const phone = document.querySelector('.phone') as HTMLElement | null;
       if (phone) {
         phone.style.zoom = String(s);
+        phone.style.setProperty('--zoom', String(s));
         // Видимая высота в единицах канваса — чтобы шторки экранов ровно доходили до низа без серых полей
         phone.style.setProperty('--canvas-h', `${window.innerHeight / s}px`);
         // Отступы Telegram (кнопки «закрыть/меню» в полноэкранном режиме) тоже переводим в единицы канваса
@@ -330,6 +331,15 @@ import { IdeaTile } from './ui';
 const norm = (v: string) => v.toLowerCase().replace(/ё/g, 'е');
 function SearchModal({ onClose, ctx }: { onClose: () => void; ctx: AppCtx }) {
   const [q, setQ] = useStateS('');
+  // iOS при открытии клавиатуры сдвигает страницу; при закрытии поиска убираем фокус и возвращаем всё на место
+  useEffect(() => {
+    const y = window.scrollY;
+    return () => {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      window.scrollTo(0, y);
+      document.documentElement.scrollLeft = 0; document.body.scrollLeft = 0;
+    };
+  }, []);
   const t = norm(q.trim());
   const hit = (...xs: (string | undefined)[]) => !t || xs.some((x) => x && norm(x).includes(t));
   const ideas = IDEAS.filter((i) => hit(i.title, i.description, categoryLabel(i.category), i.place, i.metro));
