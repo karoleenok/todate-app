@@ -59,6 +59,16 @@ const photoOf = (routeId: string | undefined, i: number) => {
   return pt?.photos?.[0] ?? pt?.photo;
 };
 
+/** Экран карты целиком внутри области с данными: минимальный масштаб — такой, при котором область закрывает весь экран */
+function keepInside(map: L.Map, bounds: L.LatLngBounds) {
+  const size = map.getSize();
+  if (!size.x || !size.y) return;
+  const z = map.getBoundsZoom(bounds, true);
+  map.setMinZoom(Math.max(12, Math.ceil(z * 4) / 4));
+  if (map.getZoom() < map.getMinZoom()) map.setZoom(map.getMinZoom(), { animate: false });
+  map.panInsideBounds(bounds, { animate: false });
+}
+
 export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, onSelectRoute, height, pickPoints, pickActive = 0, onPick }: StreetMapProps) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -67,6 +77,9 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
   const cbRef = useRef<{ onSelectPoint?: (i: number) => void; onSelectRoute?: (id: string) => void; onPick?: (lat: number, lng: number) => void }>({ onSelectPoint, onSelectRoute });
   cbRef.current = { onSelectPoint, onSelectRoute, onPick };
   const pickLayerRef = useRef<L.LayerGroup | null>(null);
+  const dataBoundsRef = useRef<L.LatLngBounds | null>(null);
+  /** Что держать в кадре при смене размера: весь маршрут или стартовые точки */
+  const focusRef = useRef<L.LatLngBounds | null>(null);
   const pickRef = useRef<PickPoint[]>([]);
   pickRef.current = pickPoints ?? [];
 
@@ -87,6 +100,7 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
       ? geo.map((g) => g.points[0]).filter(Boolean).map((p) => [p.lat, p.lng] as L.LatLngTuple)
       : geo.flatMap((g) => g.line.map(flip));
     if (allPts.length) {
+      focusRef.current = L.latLngBounds(allPts);
       map.fitBounds(L.latLngBounds(allPts), { paddingTopLeft: [30, 96], paddingBottomRight: [30, 70], maxZoom: mode === 'overview' ? 14 : 16, animate: false });
     } else {
       const have = pickRef.current.filter((p): p is { lat: number; lng: number } => !!p);
@@ -103,7 +117,11 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
     loadMapData().then((d) => {
       if (disposed) return;
       const bounds = L.latLngBounds([d.bbox.s, d.bbox.w], [d.bbox.n, d.bbox.e]);
-      map.setMaxBounds(bounds.pad(0.1));
+      // Улицы есть только внутри bbox: не даём показать область за его краем (там пустой серый фон)
+      dataBoundsRef.current = bounds;
+      map.setMaxBounds(bounds);
+      map.options.maxBoundsViscosity = 1;
+      keepInside(map, bounds);
       const base = { interactive: false, lineCap: 'round' as const, lineJoin: 'round' as const };
       L.polygon(d.parks.map(flipPoly), { ...base, stroke: false, fillColor: '#DCE7D8', fillOpacity: 1 }).addTo(map);
       L.polygon(d.water.map(flipPoly), { ...base, stroke: false, fillColor: '#C9D9EE', fillOpacity: 1 }).addTo(map);
@@ -201,10 +219,29 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
     const el = host.current;
     if (!el) return;
     let raf = 0;
-    const fit = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => mapRef.current?.invalidateSize({ pan: false })); };
+    const fit = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const map = mapRef.current;
+        if (!map) return;
+        map.invalidateSize({ pan: false });
+        if (dataBoundsRef.current) keepInside(map, dataBoundsRef.current);
+      });
+    };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
     ro?.observe(el);
-    const t1 = window.setTimeout(fit, 400), t2 = window.setTimeout(fit, 800);
+    const startH = mapRef.current?.getSize().y ?? 0;
+    // после анимации: если карту развернули или свернули — снова показываем маршрут целиком по центру
+    const refocus = () => {
+      const map = mapRef.current;
+      if (!map) return;
+      map.invalidateSize({ pan: false });
+      if (focusRef.current && Math.abs(map.getSize().y - startH) > 40) {
+        map.fitBounds(focusRef.current, { paddingTopLeft: [30, 96], paddingBottomRight: [30, 70], maxZoom: mode === 'overview' ? 14 : 16, animate: false });
+      }
+      if (dataBoundsRef.current) keepInside(map, dataBoundsRef.current);
+    };
+    const t1 = window.setTimeout(fit, 400), t2 = window.setTimeout(refocus, 700);
     return () => { ro?.disconnect(); cancelAnimationFrame(raf); window.clearTimeout(t1); window.clearTimeout(t2); };
   }, [height]);
 
