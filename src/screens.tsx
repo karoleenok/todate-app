@@ -1266,15 +1266,16 @@ export function Routes({ ctx }: { ctx: AppCtx }) {
   const toggle = (v: boolean) => { setFull(v); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   // На весь экран: шторка уезжает вниз, остаётся только её заголовок над нижним баром
   const mapH = full ? Math.max(350, canvasHeight() - 150) : 350;
+  const pull = useSheetPull(full, toggle);
   return (
     <div className="screen" style={{ paddingBottom: 130 }}>
-      <div style={{ position: 'relative' }}>
+      <div className="map-stick">
         <Suspense fallback={<MapStub markers={7} height={mapH} />}>
           <StreetMap mode="overview" height={mapH} onSelectRoute={(id) => ctx.go({ name: 'route', id })} />
         </Suspense>
         <MapExpandButton full={full} onToggle={() => toggle(!full)} />
       </div>
-      <div className="sheet" style={{ marginTop: -40 }}>
+      <div className="sheet" style={{ marginTop: -40 }} {...pull}>
         <SheetGrip collapsed={full} onToggle={toggle} />
         <div style={px}><h1 className="h1" style={{ margin: 0 }}>Избранные маршруты</h1></div>
         <div className="row-scroll" style={{ ...px, marginTop: 19, gap: 10, alignItems: 'flex-start' }}>
@@ -1318,6 +1319,28 @@ export function Routes({ ctx }: { ctx: AppCtx }) {
       </div>
     </div>
   );
+}
+
+/** Шторка над картой, как на главной: карта закреплена, при прокрутке шторка наезжает на неё.
+    Потянули шторку вниз, когда экран в самом верху, — карта разворачивается на весь экран;
+    потянули вверх в развёрнутом виде — карта возвращается к обычной высоте. */
+function useSheetPull(full: boolean, toggle: (v: boolean) => void) {
+  const st = useRef<{ x: number; y: number; top: boolean } | null>(null);
+  return {
+    onTouchStart: (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      st.current = { x: t.clientX, y: t.clientY, top: window.scrollY <= 2 };
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const s0 = st.current; st.current = null;
+      if (!s0) return;
+      const t = e.changedTouches[0];
+      const dy = t.clientY - s0.y, dx = t.clientX - s0.x;
+      if (Math.abs(dy) < 50 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
+      if (dy > 0 && s0.top && !full) toggle(true);
+      else if (dy < 0 && full) toggle(false);
+    },
+  };
 }
 
 /** Кнопка «карта на весь экран» в левом нижнем углу карты, над краем шторки */
@@ -1383,15 +1406,16 @@ export function RouteDetail({ ctx, id }: { ctx: AppCtx; id: string }) {
   const [full, setFull] = useState(false);
   const toggle = (v: boolean) => { setFull(v); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const mapH = full ? Math.max(330, canvasHeight() - 150) : 330;
+  const pull = useSheetPull(full, toggle);
   return (
     <div className="screen" style={{ paddingBottom: 130 }}>
-      <div style={{ position: 'relative' }}>
+      <div className="map-stick">
         <Suspense fallback={<MapStub markers={route.points.length + 2} route height={mapH} />}>
           <StreetMap mode="route" routeId={route.id} active={active} height={mapH} onSelectPoint={(i) => select(i)} />
         </Suspense>
         <MapExpandButton full={full} onToggle={() => toggle(!full)} />
       </div>
-      <div className="sheet" style={{ marginTop: -40 }}>
+      <div className="sheet" style={{ marginTop: -40 }} {...pull}>
         <SheetGrip collapsed={full} onToggle={toggle} />
         <div style={px}>
           <h1 className="h2 clamp3" style={{ margin: 0 }}>{route.title}</h1>

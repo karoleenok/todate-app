@@ -39,7 +39,10 @@
   --font-body: 'Inter', system-ui, sans-serif;
 }
 
-html, body { height: 100%; overscroll-behavior: none; overflow-x: hidden; max-width: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { height: 100%; overscroll-behavior: none; max-width: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Горизонтальный сдвиг запрещаем: на html — уходит на окно; на body — clip, чтобы body не стал отдельным прокручиваемым блоком */
+html { overflow-x: hidden; }
+body { overflow-x: clip; }
 
 body {
   margin: 0;
@@ -74,6 +77,7 @@ body {
 .h3 { font-family: var(--font-head); font-weight: 400; text-transform: uppercase; font-size: 24px; line-height: 24px; }
 
 /* Колода приколочена к верху: шторка ездит поверх неё */
+.map-stick { position: sticky; top: 0; z-index: 1; }
 .deck-stick {
   position: sticky;
   top: 0;
@@ -366,6 +370,15 @@ input, textarea, select { font-size: max(13px, calc(16.5px / var(--zoom, 1))); }
   border-radius: 40px 40px 0 0; padding: 26px 24px calc(30px + var(--safe-bottom, 0px));
   animation: sheetUp .25s ease-out;
   max-height: calc(var(--canvas-h, 100dvh) * 0.88); overflow-y: auto;
+  /* Шторка двигается только по вертикали: вбок её не сдвинуть ни пальцем, ни фокусом поля */
+  overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain;
+}
+.modal-sheet > * { max-width: 100%; }
+.modal-sheet.dragging { transition: none !important; }
+.modal-sheet.settling { transition: transform .22s cubic-bezier(.3, .8, .25, 1); }
+.sheet-x {
+  width: 36px; height: 36px; border-radius: 50%; border: none; flex: none; cursor: pointer;
+  background: var(--bg); color: var(--text); font-size: 22px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
 }
 .modal-sheet > .h3:first-child, .modal-sheet > h2:first-child { margin-top: 0 !important; }
 @keyframes sheetUp { from { transform: translateY(60px); opacity: .4; } to { transform: translateY(0); opacity: 1; } }
@@ -673,6 +686,7 @@ a.sticker { text-decoration: none; }
 /* Глобальный поиск */
 .search-head { font-size: 13px; font-weight: 600; margin: 18px 0 8px; }
 .search-head span { color: var(--text-2); font-weight: 500; margin-left: 4px; }
-.search-row { display: flex; flex-direction: column; gap: 3px; width: 100%; border: none; text-align: left; cursor: pointer; padding: 12px 16px; }
+.search-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.search-row { min-width: 0; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; width: 100%; border: none; text-align: left; cursor: pointer; padding: 12px 16px; }
 .search-row-title { font-size: 13px; font-weight: 600; color: var(--text); }
 .search-row-sub { font-size: 12px; line-height: 16px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { installSheetSwipe } from './sheetSwipe';
 import { bindBackButton, onViewportChange, safeInsets } from './telegram';
 import { Header, BottomNav, type NavKey, IconBell } from './ui';
 import { weekInfo } from './links';
@@ -115,6 +116,9 @@ export default function App() {
   useEffect(() => { localStorage.setItem('td_sub', JSON.stringify(subscribed)); }, [subscribed]);
   useEffect(() => { localStorage.setItem('td_profile', JSON.stringify(profile)); }, [profile]);
   useEffect(() => { localStorage.setItem('td_registered', JSON.stringify(registered)); }, [registered]);
+
+  // Все модальные шторки можно смахнуть вниз
+  useEffect(() => installSheetSwipe(), []);
 
   // Масштабируем холст 390×844 под реальный экран.
   // Высоту берём из screen.height — она стабильна и не зависит от панелей мобильного браузера,
@@ -358,7 +362,10 @@ function SearchModal({ onClose, ctx }: { onClose: () => void; ctx: AppCtx }) {
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Поиск">
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ minHeight: '60%' }}>
-        <div className="h3" style={{ marginBottom: 12 }}>Поиск</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <div className="h3" style={{ margin: 0 }}>Поиск</div>
+          <button className="sheet-x" onClick={onClose} aria-label="Закрыть поиск">×</button>
+        </div>
         <input className="input" type="search" autoFocus placeholder="Идеи, маршруты, афиша, заметки" value={q} onChange={(e) => setQ(e.target.value)} />
         {total === 0 && <div style={{ fontSize: 13, color: 'var(--text-2)', padding: '16px 0 4px' }}>Ничего не нашлось. Попробуйте «пицца», «Петроградка» или «концерт».</div>}
         {ideas.length > 0 && (<>
@@ -369,15 +376,15 @@ function SearchModal({ onClose, ctx }: { onClose: () => void; ctx: AppCtx }) {
         </>)}
         {routes.length > 0 && (<>
           {head('Маршруты', routes.length)}
-          <div style={{ display: 'grid', gap: 6 }}>{routes.map((r) => rowBtn(r.id, r.title, `${r.district} · ${r.duration}`, () => open(() => ctx.go({ name: 'route', id: r.id }))))}</div>
+          <div className="search-list">{routes.map((r) => rowBtn(r.id, r.title, `${r.district} · ${r.duration}`, () => open(() => ctx.go({ name: 'route', id: r.id }))))}</div>
         </>)}
         {events.length > 0 && (<>
           {head('Афиша', events.length)}
-          <div style={{ display: 'grid', gap: 6 }}>{events.map((e) => rowBtn(e.id, e.title, `${e.place} · ${e.time}`, () => open(() => ctx.go({ name: 'events', id: e.id }))))}</div>
+          <div className="search-list">{events.map((e) => rowBtn(e.id, e.title, `${e.place} · ${e.time}`, () => open(() => ctx.go({ name: 'events', id: e.id }))))}</div>
         </>)}
         {notes.length > 0 && (<>
           {head('Заметки на полях', notes.length)}
-          <div style={{ display: 'grid', gap: 6 }}>{notes.map((n) => rowBtn(n.id, n.author, n.text, () => open(() => ctx.go({ name: 'notes' }))))}</div>
+          <div className="search-list">{notes.map((n) => rowBtn(n.id, n.author, n.text, () => open(() => ctx.go({ name: 'notes' }))))}</div>
         </>)}
         <button className="btn-ghost" style={{ width: '100%', marginTop: 16 }} onClick={onClose}>Закрыть</button>
       </div>
