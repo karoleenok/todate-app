@@ -732,3 +732,14 @@ textarea.field { min-height: 104px; resize: none; white-space: pre-wrap; overflo
 .hint-note { font-size: 11px; line-height: 14px; color: var(--text-2); margin-top: 6px; }
 .hint-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 24px; }
 .hint-actions > button { width: 100%; min-width: 0; height: 50px; padding: 0 10px; }
+
+/* Строка в «Моих намёках» (макет): миниатюра карточки, заголовок, адресат и дата, статус */
+.hint-row { display: flex; gap: 14px; align-items: stretch; padding: 10px; border-radius: 28px; cursor: pointer; }
+.hint-thumb { position: relative; width: 104px; height: 104px; flex: none; background: #fff; border-radius: 22px; overflow: hidden; }
+.hint-thumb > * { position: absolute; }
+.hint-row-body { flex: 1; min-width: 0; padding: 4px 4px 2px 0; display: flex; flex-direction: column; }
+.hint-row-title { font-size: 14px; line-height: 18px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hint-row-meta { font-size: 12px; line-height: 16px; color: var(--text-2); margin-top: 4px; display: flex; gap: 10px; min-width: 0; }
+.hint-row-meta > span { flex: none; }
+.hint-row-meta > .who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hint-row-body > div:last-child { margin-top: auto; padding-top: 8px; }

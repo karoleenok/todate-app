@@ -929,7 +929,8 @@ export function HintView({ ctx, id }: { ctx: AppCtx; id: string }) {
     );
   }
   const heard = hint.status === 'услышан';
-  const secret = idea.secret ?? hint.secret;
+  const isIn = hint.dir === 'in';
+  const secret = isIn ? (idea.secret ?? hint.secret) : (hint.secret ?? idea.secret);
   const where = [idea.place, idea.address].filter(Boolean).join(', ');
   const cardW = 190, cardH = Math.round(cardW / (idea.image ? IMG_RATIO : CARD_RATIO));
   // Макет Frame 68: заголовок, плашка с идеей и карточкой внизу, подробности, две кнопки
@@ -939,9 +940,11 @@ export function HintView({ ctx, id }: { ctx: AppCtx; id: string }) {
       <div className="sheet" style={{ marginTop: 10 }}>
         <div className="sheet-handle" />
         <div style={px}>
-          <h1 className="h1" style={{ margin: 0 }}>Тебе намекнули!</h1>
+          <h1 className="h1" style={{ margin: 0 }}>{isIn ? 'Тебе намекнули!' : 'Твой намёк'}</h1>
           <p className="hint-lead">
-            {hint.from} намекает на свидание и предлагает идею ниже. Загляни в подробности: там есть секретное задание, которое видишь только ты.
+            {isIn
+              ? `${hint.from} намекает на свидание и предлагает идею ниже. Загляни в подробности: там есть секретное задание, которое видишь только ты.`
+              : `Отправлен ${hint.date}${hint.to === 'Telegram' ? ' в Telegram' : ` на ${hint.to}`}. ${heard ? 'Партнёр открыл намёк — ждите свидания.' : 'Партнёр ещё не открыл намёк.'}`}
           </p>
           <div className="plate hint-plate">
             <div className="hint-plate-title">{idea.title}</div>
@@ -950,7 +953,7 @@ export function HintView({ ctx, id }: { ctx: AppCtx; id: string }) {
               <span className="param">{idea.price}</span>
               {idea.metro && <span className="param">{idea.metro}</span>}
             </div>
-            <p className="hint-plate-text">{where ? `Где: ${where}.` : 'Место уточнит тот, кто намекнул, — или найдите похожее рядом.'}</p>
+            <p className="hint-plate-text">{where ? `Где: ${where}.` : isIn ? 'Место уточнит тот, кто намекнул, — или найдите похожее рядом.' : 'Место ещё не выбрано: договоритесь вместе или найдите похожее рядом.'}</p>
             <div className="hint-plate-cards" style={{ height: Math.round(cardH * 0.8) }}>
               {!idea.image && <div className={`deck-card ${catClass(idea.category)} card-under`} aria-hidden="true" style={{ width: cardW, height: cardH, left: '50%', marginLeft: -cardW / 2 + 34, top: 18, transform: 'rotate(8deg)' }} />}
               <div className={cardCls(idea)} style={{ width: cardW, height: cardH, left: '50%', marginLeft: -cardW / 2 - 8, top: 22, transform: 'rotate(-5deg)' }}>
@@ -965,10 +968,12 @@ export function HintView({ ctx, id }: { ctx: AppCtx; id: string }) {
           {secret && (<>
             <div className="hint-label">Секретное задание:</div>
             <p className="hint-text">{secret}</p>
-            <div className="hint-note">Его видишь только ты, {hint.from} не увидит.</div>
+            <div className="hint-note">{isIn ? `Его видишь только ты, ${hint.from} не увидит.` : 'Его видит только партнёр.'}</div>
           </>)}
           <div className="hint-actions">
-            {heard ? (
+            {!isIn ? (
+              <button className="btn-primary" onClick={() => ctx.go({ name: 'idea', id: idea.id })}>Открыть идею</button>
+            ) : heard ? (
               <button className="btn-primary" onClick={() => ctx.go({ name: 'hints' })}>Мои намёки</button>
             ) : (
               <button className="btn-primary" onClick={() => { ctx.markHeard(hint.id); ctx.toast(`${hint.from} узнает, что вы услышали намёк`); ctx.go({ name: 'hints' }); }}>
@@ -985,6 +990,19 @@ export function HintView({ ctx, id }: { ctx: AppCtx; id: string }) {
 }
 
 /* ================= МОИ НАМЁКИ ================= */
+/** Миниатюра карточки в списке намёков (как в макете): белая плашка, карточка с названием наклонена и уходит за край, вторая — позади */
+function HintThumb({ idea }: { idea: Idea }) {
+  const w = 86, h = Math.round(w / (idea.image ? IMG_RATIO : CARD_RATIO));
+  return (
+    <div className="hint-thumb" aria-hidden="true">
+      {!idea.image && <div className={`deck-card ${catClass(idea.category)} card-under`} style={{ width: w, height: h, left: 26, top: 14, transform: 'rotate(7deg)' }} />}
+      <div className={cardCls(idea)} style={{ width: w, height: h, left: 10, top: 20, transform: 'rotate(-6deg)' }}>
+        <CardFace idea={idea} w={w} inset={8} />
+      </div>
+    </div>
+  );
+}
+
 export function MyHints({ ctx, id }: { ctx: AppCtx; id?: string }) {
   const valid = ctx.hints.filter((h) => IDEAS.some((i) => i.id === h.ideaId));
   const incoming = valid.filter((h) => h.dir === 'in');
@@ -1026,27 +1044,15 @@ export function MyHints({ ctx, id }: { ctx: AppCtx; id?: string }) {
                 const heard = h.status === 'услышан';
                 return (
                   <div
-                    key={h.id} className="plate"
-                    role={isIn ? 'button' : undefined} tabIndex={isIn ? 0 : undefined}
-                    onClick={isIn ? () => ctx.go({ name: 'hint-view', id: h.id }) : undefined}
-                    onKeyDown={isIn ? (e) => { if (e.key === 'Enter' || e.key === ' ') ctx.go({ name: 'hint-view', id: h.id }); } : undefined}
-                    style={{ display: 'flex', gap: 14, alignItems: 'flex-start', minHeight: 119, cursor: isIn ? 'pointer' : 'default' }}
+                    key={h.id} className="plate hint-row"
+                    role="button" tabIndex={0}
+                    onClick={() => ctx.go({ name: 'hint-view', id: h.id })}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') ctx.go({ name: 'hint-view', id: h.id }); }}
                   >
-                    <div style={{ width: 100, height: 100, flex: 'none', background: '#fff', borderRadius: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      {idea.image ? (
-                        <div className={cardCls(idea)} style={{ width: 48, height: 82, transform: 'rotate(-6deg)' }}><CardImage idea={idea} /></div>
-                      ) : (
-                      <div className="deck-card" style={{ width: 58, height: 82, transform: 'rotate(-6deg)' }}>
-                        <Silhouette shape={idea.shape} color="var(--pink-shape)" />
-                        <div style={{ position: 'absolute', top: 8, left: 0, right: 0, textAlign: 'center' }}><TinyLogo /></div>
-                      </div>
-                      )}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0, padding: '4px 0', display: 'flex', flexDirection: 'column', minHeight: 100 }}>
-                      <div style={{ fontSize: 13, lineHeight: '16px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                        {idea.title}
-                      </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-2)', marginTop: 4 }}>{isIn ? `от ${h.from}` : h.to} · {h.date}</div>
+                    <HintThumb idea={idea} />
+                    <div className="hint-row-body">
+                      <div className="hint-row-title">{idea.title}</div>
+                      <div className="hint-row-meta"><span className="who">{isIn ? `от ${h.from}` : h.to}</span><span>{h.date}</span></div>
                       <div style={{ marginTop: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <span className={`status ${heard ? 'status-ok' : 'status-neutral'}`}>
                           {heard ? (
