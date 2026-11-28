@@ -11,7 +11,42 @@ function zoomOf(el: Element): number {
   return parseFloat(phone?.style.zoom || '1') || 1;
 }
 
+/* Пока открыто всплывающее окно, страница под ним не прокручивается.
+   На iOS одного overflow: hidden мало, поэтому фиксируем body и запоминаем, где был экран. */
+function installScrollLock(): () => void {
+  let lockedY: number | null = null;
+  const POPUP = '.modal-backdrop, .intro, [role="dialog"][aria-modal="true"]';
+  const lock = () => {
+    if (lockedY !== null) return;
+    lockedY = window.scrollY;
+    const b = document.body.style;
+    b.position = 'fixed'; b.top = `-${lockedY}px`; b.left = '0'; b.right = '0'; b.width = '100%';
+    document.documentElement.classList.add('scroll-locked');
+  };
+  const unlock = () => {
+    if (lockedY === null) return;
+    const y = lockedY; lockedY = null;
+    const b = document.body.style;
+    b.position = ''; b.top = ''; b.left = ''; b.right = ''; b.width = '';
+    document.documentElement.classList.remove('scroll-locked');
+    window.scrollTo(0, y);
+  };
+  const check = () => (document.querySelector(POPUP) ? lock() : unlock());
+  const mo = new MutationObserver(check);
+  mo.observe(document.body, { childList: true, subtree: true });
+  check();
+  // касание по затемнению (не по самой шторке) не должно прокручивать ничего
+  const block = (e: TouchEvent) => {
+    if (lockedY === null) return;
+    const t = e.target as Element | null;
+    if (!t?.closest?.('.modal-sheet, [data-swipe-sheet], .intro-track, .modal-backdrop [style*="overflow"]')) e.preventDefault();
+  };
+  document.addEventListener('touchmove', block, { passive: false });
+  return () => { mo.disconnect(); document.removeEventListener('touchmove', block); unlock(); };
+}
+
 export function installSheetSwipe(): () => void {
+  const offLock = installScrollLock();
   let sheet: HTMLElement | null = null;
   let y0 = 0, x0 = 0, t0 = 0, lastY = 0, lastT = 0;
   let dragging = false;
@@ -95,6 +130,7 @@ export function installSheetSwipe(): () => void {
   document.addEventListener('touchcancel', onEnd);
   document.addEventListener('scroll', onScroll, true);
   return () => {
+    offLock();
     document.removeEventListener('touchstart', onStart);
     document.removeEventListener('touchmove', onMove);
     document.removeEventListener('touchend', onEnd);

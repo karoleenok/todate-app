@@ -218,7 +218,6 @@ export function BottomNav({ active, go, initial, avatar, unread = 0 }: { active:
       <div className="navbar-pill glass">
         {item('home', 'Главная', <IconCards />)}
         {item('routes', 'Маршруты', <IconRoute />)}
-        {item('notes', 'Заметки', <IconNote />)}
         {item('events', 'Афиша', <IconCalendar />)}
       </div>
       <button className="avatar-fab" onClick={() => go('profile')} aria-label={unread > 0 ? `Профиль, новых уведомлений: ${unread}` : 'Профиль'} style={{ position: 'relative' }} data-onb="nav-profile">

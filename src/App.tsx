@@ -54,7 +54,7 @@ export interface AppCtx {
 }
 
 /** Главные разделы: в шапке слева кнопка «Избранное». На всех остальных страницах — стрелка «назад» */
-const TOP_LEVEL: RouteName[] = ['home', 'routes', 'notes', 'events', 'profile'];
+const TOP_LEVEL: RouteName[] = ['home', 'routes', 'events', 'profile'];
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -275,7 +275,7 @@ export default function App() {
   const navActive: NavKey =
     route.name === 'home' || route.name === 'idea' || route.name === 'hint' || route.name === 'hint-sent' ? 'home'
     : route.name === 'routes' || route.name === 'route' ? 'routes'
-    : route.name === 'notes' ? 'notes'
+    : route.name === 'notes' ? 'none'
     : route.name === 'events' ? 'events'
     : route.name === 'favorites' ? 'none'
     : 'profile';
@@ -391,12 +391,12 @@ export default function App() {
       {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} ctx={ctx} />}
 
       {/* Быстрый вход в события из профиля-меню нет; добавим скрытый доступ: долгое нажатие на логотип не нужно. */}
-      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      {toastMsg && <div className="toast" role="status"><span className="toast-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 10.5 3.2 3.2L15 6.8" /></svg></span><span className="toast-text">{toastMsg}</span></div>}
     </div>
     {deskAdmin && (
       <div className="adm-overlay">
         <Suspense fallback={null}><Admin ctx={ctx} id={route.id} desktop /></Suspense>
-        {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+        {toastMsg && <div className="toast" role="status"><span className="toast-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 10.5 3.2 3.2L15 6.8" /></svg></span><span className="toast-text">{toastMsg}</span></div>}
       </div>
     )}
     </div>
