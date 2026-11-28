@@ -8,10 +8,12 @@ import '@fontsource/inter/cyrillic-500.css'
 import '@fontsource/inter/cyrillic-600.css'
 import './index.css'
 import { initTelegram } from './telegram'
+import { checkForUpdate } from './update'
 import { hydrateAdmin } from './store'
 import App from './App.tsx'
 
 initTelegram()
+checkForUpdate()
 
 // правки админки лежат в IndexedDB, читаем их до первого показа, чтобы не мигали старые данные
 hydrateAdmin().finally(() => {
