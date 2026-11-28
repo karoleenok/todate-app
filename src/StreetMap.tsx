@@ -1,13 +1,44 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import '@maplibre/maplibre-gl-leaflet';
 import { ROUTES, placeThumb } from './data';
 import { ROUTE_GEO } from './routeGeo';
 
-/* Минималистичная карта центра Петербурга на реальных улицах.
-   Данные лежат в public/map/spb.json: дороги, вода и парки из OpenStreetMap (ODbL),
-   нарезаны из векторных тайлов OpenFreeMap. Внешние сервисы карт не подключены,
-   поэтому карта открывается и без доступа к зарубежным серверам. */
+/* Карта Петербурга и Ленобласти: векторные тайлы OpenFreeMap (данные OpenStreetMap, ODbL),
+   светлый стиль Positron, перекрашенный под цвета приложения. Без ключа и лимитов.
+   Если тайлы недоступны (нет доступа к серверу), показываем запасную карту центра из public/map/spb.json. */
+
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
+/** Петербург и Ленинградская область целиком */
+const REGION = L.latLngBounds([58.4, 27.6], [61.4, 35.8]);
+
+type StyleJson = { layers: { id: string; type: string; paint?: Record<string, unknown> }[] } & Record<string, unknown>;
+let stylePromise: Promise<StyleJson | null> | null = null;
+/** Стиль карты: качаем один раз; за 6 секунд не ответил — считаем, что сервера нет */
+const loadStyle = () =>
+  (stylePromise ??= (async () => {
+    try {
+      const ctl = new AbortController();
+      const t = window.setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(STYLE_URL, { signal: ctl.signal });
+      window.clearTimeout(t);
+      if (!r.ok) return null;
+      const st = (await r.json()) as StyleJson;
+      // цвета приложения: фон, вода, зелень, дороги
+      for (const l of st.layers) {
+        const id = l.id.toLowerCase();
+        l.paint ??= {};
+        if (l.type === 'background') l.paint['background-color'] = '#EEF1F5';
+        else if (l.type === 'fill' && id.includes('water')) l.paint['fill-color'] = '#C9D9EE';
+        else if (l.type === 'line' && id.includes('water')) l.paint['line-color'] = '#C9D9EE';
+        else if (l.type === 'fill' && /park|wood|grass|landcover|landuse_(park|cemetery)/.test(id)) l.paint['fill-color'] = '#DCE7D8';
+        else if (l.type === 'line' && /highway|road|street|tunnel|bridge/.test(id) && !id.includes('casing')) l.paint['line-color'] = '#FFFFFF';
+      }
+      return st;
+    } catch { stylePromise = null; return null; }
+  })());
 
 interface MapData {
   bbox: { s: number; n: number; w: number; e: number };
@@ -88,7 +119,7 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
     let disposed = false;
     const map = L.map(host.current, {
       zoomControl: false, attributionControl: false, preferCanvas: true,
-      minZoom: 12, maxZoom: 17, zoomSnap: 0.25, scrollWheelZoom: mode === 'pick', doubleClickZoom: true,
+      minZoom: 8, maxZoom: 18, zoomSnap: 0.25, scrollWheelZoom: mode === 'pick', doubleClickZoom: true,
       maxBoundsViscosity: 0.85,
     });
     mapRef.current = map;
@@ -114,7 +145,8 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
     }
 
     const lineLayers: L.Polyline[] = [];
-    loadMapData().then((d) => {
+    // Запасная карта центра — только если тайлы недоступны
+    const drawLocal = () => loadMapData().then((d) => {
       if (disposed) return;
       const bounds = L.latLngBounds([d.bbox.s, d.bbox.w], [d.bbox.n, d.bbox.e]);
       // Улицы есть только внутри bbox: не даём показать область за его краем (там пустой серый фон)
@@ -139,6 +171,18 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
       map.on('zoomend', restyle);
       restyle();
       // линии и метки маршрута поверх улиц
+      lineLayers.forEach((l) => l.bringToFront());
+    });
+
+    // Основная карта: весь город и область
+    map.setMaxBounds(REGION);
+    map.setMinZoom(8);
+    map.setMaxZoom(18);
+    loadStyle().then((style) => {
+      if (disposed) return;
+      if (!style) { drawLocal(); return; }
+      const gl = (L as unknown as { maplibreGL: (o: Record<string, unknown>) => L.Layer }).maplibreGL({ style, interactive: false, attributionControl: false });
+      gl.addTo(map);
       lineLayers.forEach((l) => l.bringToFront());
     });
 
