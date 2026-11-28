@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { installSheetSwipe } from './sheetSwipe';
+import { tgUser, tgDisplayName } from './telegram';
 import { bindBackButton, onViewportChange, safeInsets } from './telegram';
 import { Header, BottomNav, type NavKey, IconBell } from './ui';
 import { weekInfo } from './links';
@@ -17,7 +18,9 @@ export interface Route { name: RouteName; id?: string }
 
 export interface Hint { id: string; ideaId: string; from: string; to: string; date: string; status: 'отправлен' | 'услышан'; dir?: 'in'; secret?: string }
 
-export interface Profile { name: string; email: string; partner?: string; avatar?: string; partnerStatus?: 'invited' | 'linked'; partnerName?: string; isAdmin?: boolean }
+export interface Profile { name: string; email: string; partner?: string; avatar?: string;
+  /** Данные из профиля Telegram */ tgId?: number; tgUsername?: string; tgLastName?: string;
+  /** Имя поменяли вручную в «Аккаунте» — больше не подменяем его именем из Telegram */ nameEdited?: boolean; partnerStatus?: 'invited' | 'linked'; partnerName?: string; isAdmin?: boolean }
 
 export interface AppCtx {
   go: (r: Route) => void;
@@ -91,7 +94,28 @@ export default function App() {
   const [freeUsed, setFreeUsed] = useState<number>(() => load('td_free_used', 0));
   const [limitOpen, setLimitOpen] = useState(false);
   const [subscribed, setSubscribed] = useState<number>(() => load('td_sub', 0));
-  const [profile, setProfile] = useState<Profile>(() => ({ avatar: './avatar.webp', ...load<Profile>('td_profile', { name: 'Каролина', email: 'karolina@example.com' }) }));
+  const [profile, setProfile] = useState<Profile>(() => {
+    const stored = load<Profile | null>('td_profile', null);
+    const tu = tgUser();
+    // Вне Telegram — демо-профиль, как раньше
+    if (!tu) return { avatar: './avatar.webp', ...(stored ?? { name: 'Каролина', email: 'karolina@example.com' }) };
+    // В Telegram имя, @username и фото берём из профиля ТГ. Демо-данные не подставляем.
+    const sameUser = stored?.tgId === tu.id;
+    const base: Profile = sameUser && stored ? stored : { name: '', email: '' };
+    return {
+      ...base,
+      name: base.nameEdited && base.name ? base.name : tgDisplayName(tu),
+      tgId: tu.id, tgUsername: tu.username, tgLastName: tu.last_name,
+      avatar: tu.photo_url || (base.avatar && base.avatar !== './avatar.webp' ? base.avatar : undefined),
+    };
+  });
+  // Фото из Telegram может не загрузиться (приватность, старый клиент) — тогда показываем первую букву имени
+  useEffect(() => {
+    if (!profile.avatar || profile.avatar === './avatar.webp') return;
+    const img = new Image();
+    img.onerror = () => setProfile((p) => ({ ...p, avatar: undefined }));
+    img.src = profile.avatar;
+  }, [profile.avatar]);
   const [registered, setRegistered] = useState<boolean>(() => load('td_registered', false));
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -192,7 +216,7 @@ export default function App() {
     subscribe: (days) => setSubscribed(days),
     profile, setProfile,
     registered,
-    register: (name, email) => { setProfile({ name, email }); setRegistered(true); },
+    register: (name, email) => { setProfile((p) => ({ ...p, name, email, nameEdited: p.tgId ? name !== tgDisplayName(tgUser() ?? { id: 0, first_name: '' }) : p.nameEdited })); setRegistered(true); },
     invitePartner: (email) => setProfile((p) => ({ ...p, partner: email })),
     toast,
     openNotifications: () => setNotifOpen(true),

@@ -298,7 +298,8 @@ export function FiltersButton({ onClick, active = false }: { onClick: () => void
 
 /* ================= РЕГИСТРАЦИЯ ================= */
 export function Auth({ ctx }: { ctx: AppCtx }) {
-  const [name, setName] = useState('');
+  // Внутри Telegram имя уже известно из профиля ТГ — подставляем, остаётся ввести e-mail
+  const [name, setName] = useState(ctx.profile.tgId ? ctx.profile.name : '');
   const [email, setEmail] = useState('');
   const valid = name.trim().length >= 2 && /.+@.+\..+/.test(email);
   return (
@@ -315,7 +316,8 @@ export function Auth({ ctx }: { ctx: AppCtx }) {
           <div className="plate" style={{ display: 'grid', gap: 12, padding: 16, marginTop: 16 }}>
             <div>
               <label style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>Ваше имя</label>
-              <input className="input" placeholder="Например, Алина" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+              <input className="input" placeholder="Например, Алина" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!ctx.profile.tgId} />
+              {ctx.profile.tgId && <div style={{ fontSize: 11, color: 'var(--text-2)', marginTop: 6 }}>Взяли из вашего профиля в Telegram — можно поправить</div>}
             </div>
             <div>
               <label style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>E-mail</label>
@@ -1699,6 +1701,7 @@ export function Profile({ ctx }: { ctx: AppCtx }) {
             </span>
           </div>
           <div className="h1" style={{ marginTop: 12 }}>{ctx.profile.name}</div>
+          {ctx.profile.tgUsername && <div style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 2 }}>@{ctx.profile.tgUsername}</div>}
         </div>
         <div style={{ ...pxList, marginTop: 24, display: 'grid', gap: 18 }}>
           <div className="plate" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -1762,7 +1765,7 @@ export function Account({ ctx }: { ctx: AppCtx }) {
             </div>
             <div>
               <label style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>E-mail</label>
-              <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" />
+              <input className="input" value={email} placeholder="you@example.com" onChange={(e) => setEmail(e.target.value)} inputMode="email" />
             </div>
             <div>
               <label style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>Половинка</label>
@@ -1787,7 +1790,7 @@ export function Account({ ctx }: { ctx: AppCtx }) {
               </div>
             </div>
           </div>
-          <button className="btn-primary" style={{ width: '100%', marginTop: 16 }} onClick={() => { ctx.setProfile({ ...ctx.profile, name: name.trim() || 'Гость', email }); ctx.toast('Сохранено'); ctx.back(); }}>
+          <button className="btn-primary" style={{ width: '100%', marginTop: 16 }} onClick={() => { const n = name.trim() || 'Гость'; ctx.setProfile({ ...ctx.profile, name: n, email, nameEdited: ctx.profile.nameEdited || n !== ctx.profile.name }); ctx.toast('Сохранено'); ctx.back(); }}>
             Сохранить
           </button>
           <div style={{ marginTop: 14 }}>

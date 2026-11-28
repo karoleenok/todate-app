@@ -1,9 +1,12 @@
 /* Связка с Telegram Mini Apps. Вне Telegram (обычный браузер) всё это молча ничего не делает. */
 
 interface Inset { top: number; bottom: number; left: number; right: number }
+/** Пользователь Telegram из initDataUnsafe: без проверки подписи, годится только для показа в интерфейсе */
+export interface TgUser { id: number; first_name: string; last_name?: string; username?: string; language_code?: string; photo_url?: string }
 interface TgWebApp {
   platform: string;
   initData: string;
+  initDataUnsafe?: { user?: TgUser };
   version: string;
   isVersionAtLeast: (v: string) => boolean;
   ready: () => void;
@@ -29,6 +32,14 @@ const tg = (): TgWebApp | null => {
 };
 
 export const inTelegram = () => tg() !== null;
+
+/** Профиль пользователя Telegram, если приложение открыто внутри Telegram */
+export function tgUser(): TgUser | null {
+  const u = tg()?.initDataUnsafe?.user;
+  return u && u.id ? u : null;
+}
+/** Имя для приложения: имя из Telegram, без фамилии — так и обращаемся в намёках */
+export const tgDisplayName = (u: TgUser) => (u.first_name || u.username || '').trim();
 
 const BG = '#F5F6F8';
 
