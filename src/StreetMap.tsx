@@ -82,9 +82,12 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
     L.control.zoom({ position: 'bottomright', zoomInTitle: 'Приблизить', zoomOutTitle: 'Отдалить' }).addTo(map);
 
     const geo = mode === 'route' && routeId ? [ROUTE_GEO[routeId]].filter(Boolean) : mode === 'pick' ? [] : Object.values(ROUTE_GEO);
-    const allPts: L.LatLngTuple[] = geo.flatMap((g) => g.line.map(flip));
+    // На общей карте — только стартовые точки маршрутов; на экране маршрута — весь маршрут
+    const allPts: L.LatLngTuple[] = mode === 'overview'
+      ? geo.map((g) => g.points[0]).filter(Boolean).map((p) => [p.lat, p.lng] as L.LatLngTuple)
+      : geo.flatMap((g) => g.line.map(flip));
     if (allPts.length) {
-      map.fitBounds(L.latLngBounds(allPts), { paddingTopLeft: [30, 96], paddingBottomRight: [30, 70], maxZoom: 16, animate: false });
+      map.fitBounds(L.latLngBounds(allPts), { paddingTopLeft: [30, 96], paddingBottomRight: [30, 70], maxZoom: mode === 'overview' ? 14 : 16, animate: false });
     } else {
       const have = pickRef.current.filter((p): p is { lat: number; lng: number } => !!p);
       if (mode === 'pick' && have.length > 1) map.fitBounds(L.latLngBounds(have.map((p) => [p.lat, p.lng] as L.LatLngTuple)), { padding: [40, 40], maxZoom: 15, animate: false });
@@ -125,11 +128,10 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
     const routeLayer = L.layerGroup().addTo(map);
     geo.forEach((g) => {
       const latlngs = g.line.map(flip);
+      // линии рисуем только на экране маршрута; на общей карте — одни стартовые точки
       if (mode === 'route') {
         lineLayers.push(L.polyline(latlngs, { color: '#FFFFFF', weight: 9, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(routeLayer));
         lineLayers.push(L.polyline(latlngs, { color: '#3F6FBF', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(routeLayer));
-      } else {
-        lineLayers.push(L.polyline(latlngs, { color: '#709CDD', weight: 3.5, opacity: 0.8, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(routeLayer));
       }
     });
     const markers: L.Marker[] = [];
@@ -143,11 +145,11 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
       });
     } else if (mode === 'overview') {
       Object.entries(ROUTE_GEO).forEach(([rid, g]) => {
-        g.points.forEach((p, i) => {
-          const m = L.marker([p.lat, p.lng], { icon: pinIcon('', 'route-pin', 38, photoOf(rid, i)), title: 'Открыть маршрут' }).addTo(routeLayer);
-          m.on('click', () => cbRef.current.onSelectRoute?.(rid));
-          markers.push(m);
-        });
+        const p = g.points[0];
+        if (!p) return;
+        const m = L.marker([p.lat, p.lng], { icon: pinIcon('', 'route-pin', 42, photoOf(rid, 0)), title: 'Открыть маршрут' }).addTo(routeLayer);
+        m.on('click', () => cbRef.current.onSelectRoute?.(rid));
+        markers.push(m);
       });
     }
     markersRef.current = markers;
@@ -193,11 +195,17 @@ export default function StreetMap({ mode, routeId, active = 0, onSelectPoint, on
   }, [mode, pickPoints, pickActive]);
 
   // Карту разворачивают на весь экран: после смены высоты Leaflet должен пересчитать размер
+  // Следим за размером контейнера всё время анимации: на телефоне таймер мог сработать раньше конца анимации,
+  // и низ развёрнутой карты оставался серым
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const t = window.setTimeout(() => map.invalidateSize({ pan: false }), 380);
-    return () => window.clearTimeout(t);
+    const el = host.current;
+    if (!el) return;
+    let raf = 0;
+    const fit = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => mapRef.current?.invalidateSize({ pan: false })); };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    ro?.observe(el);
+    const t1 = window.setTimeout(fit, 400), t2 = window.setTimeout(fit, 800);
+    return () => { ro?.disconnect(); cancelAnimationFrame(raf); window.clearTimeout(t1); window.clearTimeout(t2); };
   }, [height]);
 
   return (
