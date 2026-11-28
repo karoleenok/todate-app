@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { installSheetSwipe } from './sheetSwipe';
 import { tgUser, tgDisplayName } from './telegram';
+import Intro from './intro';
+import Onboarding from './onboarding';
 import { bindBackButton, onViewportChange, safeInsets } from './telegram';
 import { Header, BottomNav, type NavKey, IconBell } from './ui';
 import { weekInfo } from './links';
@@ -120,6 +122,16 @@ export default function App() {
     img.src = profile.avatar;
   }, [profile.avatar]);
   const [registered, setRegistered] = useState<boolean>(() => load('td_registered', false));
+  // Первый запуск: вводные экраны, затем короткая подсказка на главной
+  const [introDone, setIntroDone] = useState<boolean>(() => load('td_intro_done', false));
+  const [tourOn, setTourOn] = useState(false);
+  const finishIntro = (invite = false) => {
+    setIntroDone(true);
+    try { localStorage.setItem('td_intro_done', 'true'); } catch { /* ignore */ }
+    if (invite) { go({ name: 'invite' }); return; }
+    go({ name: 'home' });
+    setTourOn(true);
+  };
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const wk = useMemo(() => weekInfo(), []);
@@ -320,7 +332,7 @@ export default function App() {
       )}
 
       {/* Карточки недели */}
-      {weekOpen && (
+      {weekOpen && introDone && !tourOn && (
         <div className="modal-backdrop" onClick={closeWeek} role="dialog" aria-modal="true" aria-label="Карточки на неделю">
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="h3" style={{ margin: '0 0 8px' }}>Карточки на неделю</div>
@@ -340,6 +352,12 @@ export default function App() {
           onReset={() => { setFreeUsed(0); setLimitOpen(false); toast('Демо: бесплатные намёки вернулись'); }}
         />
       )}
+
+      {/* Знакомство с приложением при первом запуске */}
+      {!introDone && !deskAdmin && route.name !== 'admin' && route.name !== 'accept' && route.name !== 'hint-view' && (
+        <Intro ctx={ctx} onDone={() => finishIntro(false)} onInvite={() => finishIntro(true)} />
+      )}
+      {introDone && tourOn && <Onboarding ctx={ctx} route={route} onClose={() => setTourOn(false)} />}
 
       {/* Поиск */}
       {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} ctx={ctx} />}

@@ -5,10 +5,9 @@ import { getFreeHints, numWord, plural } from './store';
 
 type StepKey = 'swipe' | 'open' | 'heart' | 'hints' | 'done';
 const STEPS: { key: StepKey; target?: string; title: string; text: string }[] = [
+  // После вводных экранов — только два действия руками: смахнуть и открыть. Остальное объяснили вводные
   { key: 'swipe', target: 'deck', title: 'Листайте карточки', text: 'Смахните карточку влево или вправо. Направление не важно.' },
-  { key: 'open', target: 'deck', title: 'Откройте идею', text: 'Нажмите на карточку: внутри время, цена, метро и кнопка «Намекнуть».' },
-  { key: 'heart', target: 'heart', title: 'Сохраните понравившееся', text: 'Нажмите на сердечко. Карточка попадёт в избранное.' },
-  { key: 'hints', target: 'nav-profile', title: 'Намёки и уведомления — в профиле', text: 'Нажмите на аватарку. Там уведомления, избранное и ваши намёки.' },
+  { key: 'open', target: 'deck', title: 'Откройте идею', text: 'Нажмите на карточку: внутри описание, время, цена и кнопка «Намекнуть».' },
   { key: 'done', title: 'Готово', text: '' },
 ];
 

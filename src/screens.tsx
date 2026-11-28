@@ -32,10 +32,10 @@ const deckAnim: DeckAnim = (() => {
 })();
 
 /* Карта из макета: 297×395, радиус 21, передняя повернута на −3,4° */
-const CARD_RATIO = 297 / 395;
+export const CARD_RATIO = 297 / 395;
 /* Карточка-картинка из макета: 795×1365 */
 export const IMG_RATIO = 795 / 1365;
-const cardCls = (i: Idea) => `deck-card ${catClass(i.category)}${i.image ? ' img' : ''}`;
+export const cardCls = (i: Idea) => `deck-card ${catClass(i.category)}${i.image ? ' img' : ''}`;
 
 /* Картинка карточки целиком. Размеры заданы, чтобы вёрстка не прыгала при загрузке */
 export function CardImage({ idea, eager = false, cover = false }: { idea: Idea; eager?: boolean; cover?: boolean }) {
