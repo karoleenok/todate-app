@@ -1982,15 +1982,16 @@ export function Notes({ ctx }: { ctx: AppCtx }) {
           <div className="notes-grid" style={{ marginTop: 18 }}>
             {NOTES.map((n, i) => <NoteCard key={n.id} n={n} tone={i} />)}
           </div>
-          <div className="plate" style={{ marginTop: 16, padding: 16, display: 'grid', gap: 10 }}>
+          <div className="plate note-form">
             <div className="h3">Оставить заметку</div>
             <textarea
+              className="field"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Текст заметки — о себе, бизнесе или поиске друзей"
-              style={{ minHeight: 76, borderRadius: 16, border: '1px solid #B4B5B6', padding: '10px 14px', fontSize: 13, fontFamily: 'inherit', resize: 'vertical', outline: 'none', background: '#fff' }}
+              placeholder="О себе, своём деле или кого ищете"
+              maxLength={400}
             />
-            <input className="input" placeholder="Контакт: @telegram или e-mail" value={contact} onChange={(e) => setContact(e.target.value)} />
+            <input className="field" placeholder="Контакт: @ник или e-mail" value={contact} onChange={(e) => setContact(e.target.value)} />
             <button className="btn-primary" disabled={!valid} onClick={() => {
               // в демо заметка попадает в очередь админки на этом же устройстве; в боевой версии — на сервер после оплаты
               ctx.saveAdmin({ ...ctx.admin, notesPending: [...ctx.admin.notesPending, { id: `p${Date.now()}`, author: ctx.profile.name || 'Гость', text: text.trim().slice(0, 400), contact: contact.trim().slice(0, 80) }] });
