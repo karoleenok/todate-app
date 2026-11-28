@@ -172,21 +172,28 @@ export const catLabel = (c: Category) => categoryLabel(c);
 
 /* ---------- Шапка (всегда зафиксирована сверху) ---------- */
 export function Header({ onFavorites, onSearch, mini = false, favActive = false }: { onFavorites: () => void; onSearch: () => void; mini?: boolean; favActive?: boolean }) {
-  // Подложки нет: в начале экрана видны две кнопки и логотип, при прокрутке логотип исчезает, кнопки остаются.
-  const [scrolled, setScrolled] = React.useState(false);
+  // Подложки нет. Логотип уезжает вверх вместе с прокруткой и пропадает, две кнопки остаются на месте.
+  const logoRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 6);
+    const on = () => {
+      const el = logoRef.current; if (!el) return;
+      const y = Math.max(0, window.scrollY);
+      const k = Math.min(1, y / 70); // за первые 70px прокрутки логотип полностью уходит
+      el.style.transform = `translateY(${-y * 1.2}px)`;
+      el.style.opacity = String(1 - k);
+      el.style.visibility = k >= 1 ? 'hidden' : '';
+    };
     on();
     window.addEventListener('scroll', on, { passive: true });
     window.addEventListener('hashchange', on);
     return () => { window.removeEventListener('scroll', on); window.removeEventListener('hashchange', on); };
-  }, []);
+  }, [mini]);
   return (
     <div className={`app-header${mini ? ' mini' : ''}`}>
       <button className={`circle-btn glass${favActive ? ' on' : ''}`} onClick={onFavorites} aria-label="Избранное" aria-pressed={favActive} style={{ pointerEvents: 'auto', color: favActive ? 'var(--primary)' : undefined }} data-onb="nav-favorites">
         <IconHeart filled={favActive} />
       </button>
-      {!mini && <div className={`app-header-logo${scrolled ? ' hide' : ''}`} aria-hidden={scrolled}><Logo /></div>}
+      {!mini && <div ref={logoRef} className="app-header-logo"><Logo /></div>}
       <button className="circle-btn glass" onClick={onSearch} aria-label="Поиск по приложению" style={{ pointerEvents: 'auto' }}><IconSearch /></button>
     </div>
   );

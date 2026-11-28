@@ -1354,8 +1354,25 @@ function MapExpandButton({ full, onToggle }: { full: boolean; onToggle: () => vo
 
 /* ================= МАРШРУТ: ДЕТАЛЬ ================= */
 /* Фото места: одно — целиком, несколько — стопкой с наклоном; тап открывает все */
-export function PlacePhotos({ names, hue, onOpen }: { names: string[]; hue: number; onOpen: () => void }) {
+export function PlacePhotos({ names, hue, onOpen, bleed = false }: { names: string[]; hue: number; onOpen: () => void; bleed?: boolean }) {
   const src = (n: string) => placeSrc(n);
+  // Вариант для карточки точки (как в макете): крупные фото стопкой, уходят за нижний край карточки
+  if (bleed) {
+    const open = (e: React.MouseEvent) => { e.stopPropagation(); onOpen(); };
+    if (names.length === 0) return <PhotoStub hue={hue} style={{ height: 220, borderRadius: '22px 22px 0 0' }} />;
+    const img = (n: string, st: React.CSSProperties) => <img src={src(n)} alt="" loading="lazy" style={{ position: 'absolute', objectFit: 'cover', borderRadius: 20, boxShadow: '0 6px 16px rgba(20,30,60,.2)', ...st }} />;
+    return (
+      <button type="button" onClick={open} aria-label={names.length > 1 ? `Открыть фото, всего ${names.length}` : 'Открыть фото'} className="point-photos">
+        {names.length === 1
+          ? img(names[0], { left: 6, right: 6, top: 10, width: 'calc(100% - 12px)', height: 250, transform: 'rotate(-2deg)' })
+          : (<>
+            {img(names[0], { left: 0, top: 18, width: '62%', height: 250, transform: 'rotate(-5deg)' })}
+            {img(names[1], { right: 0, top: 4, width: '58%', height: 250, transform: 'rotate(4deg)', border: '4px solid #fff' })}
+            {names.length > 2 && <span className="photo-pill small" style={{ position: 'absolute', right: 12, top: 14 }}>+{names.length - 2}</span>}
+          </>)}
+      </button>
+    );
+  }
   if (names.length === 0) return <PhotoStub hue={hue} style={{ height: 130, borderRadius: 20 }} />;
   if (names.length === 1) {
     return <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(); }} aria-label="Открыть фото" style={{ border: 'none', padding: 0, background: 'none', display: 'block', width: '100%', cursor: 'zoom-in' }}>
@@ -1423,59 +1440,34 @@ export function RouteDetail({ ctx, id }: { ctx: AppCtx; id: string }) {
             <span className="param">{route.district}</span>
             <span className="param">{route.duration}</span>
             <span className="param">{route.points.length} {plural(route.points.length, 'точка', 'точки', 'точек')}</span>
-            {geo && <span className="param">{geo.km.toString().replace('.', ',')} км пешком</span>}
-            <span className="param">{route.price}</span>
           </div>
-          <p style={{ fontSize: 13, lineHeight: '17px', margin: '14px 0 0', maxWidth: 330 }}>{route.description}</p>
-          {geo && (
-            <>
-              <button className="btn-ghost" style={{ width: '100%', marginTop: 16, gap: 8 }} onClick={() => openExternal(yandexRoute(geo.points))}>
-                <IconPin /> Посмотреть маршрут в Яндекс Картах
-              </button>
-              {geo.points.some((q) => q.approx) && (
-                <div style={{ fontSize: 11, lineHeight: '14px', color: 'var(--text-2)', marginTop: 8 }}>Часть точек поставлена примерно, сверяйтесь с названиями мест.</div>
-              )}
-            </>
-          )}
         </div>
-        <div style={{ ...px, marginTop: 20 }}>
-          <h2 className="h3" style={{ margin: 0 }}>Точки маршрута</h2>
-        </div>
-        <div className="row-scroll" style={{ ...px, scrollPaddingLeft: 30, marginTop: 12, gap: 10, alignItems: 'stretch', scrollSnapType: 'x mandatory' }}>
+        <div className="row-scroll" style={{ ...px, scrollPaddingLeft: 30, marginTop: 18, gap: 10, alignItems: 'stretch', scrollSnapType: 'x mandatory' }}>
           {route.points.map((p, i) => {
             const approx = geo?.points[i]?.approx;
             return (
               <div
                 key={i}
                 ref={(el) => { cards.current[i] = el; }}
-                className="plate"
+                className="plate point-card"
                 role="button" tabIndex={0}
                 onClick={() => select(i, false)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') select(i, false); }}
-                style={{
-                  flex: '0 0 280px', width: 280, padding: '16px 14px 10px', scrollSnapAlign: 'start', cursor: 'pointer',
-                  display: 'flex', flexDirection: 'column',
-                  boxShadow: active === i ? 'inset 0 0 0 2px var(--primary)' : 'none',
-                  transition: 'box-shadow .2s ease',
-                }}
+                style={{ boxShadow: active === i ? 'inset 0 0 0 2px var(--primary)' : 'none' }}
               >
-                {/* Сверху текст точки, фото — внизу карточки (как в макете) */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 4px' }}>
-                  <span className={`map-pin ${approx ? 'approx' : ''}`} style={{ position: 'static', flex: 'none' }}>{i + 1}</span>
-                  <span style={{ fontSize: 11, lineHeight: '14px', color: 'var(--text-2)' }}>Точка {i + 1} из {route.points.length}</span>
-                </div>
-                <div className="h3" style={{ margin: '10px 4px 8px', fontSize: 22, lineHeight: '22px' }}>{p.title}</div>
-                <div style={{ fontSize: 13, lineHeight: '17px', margin: '0 4px 12px' }}>{p.text}</div>
-                <div style={{ marginTop: 'auto' }}>
-                  <PlacePhotos names={p.photos ?? (p.photo ? [p.photo] : [])} hue={route.hue + i * 40} onOpen={() => { select(i, false); setViewer({ names: p.photos ?? (p.photo ? [p.photo] : []), start: 0 }); }} />
-                </div>
-                <div style={{ paddingTop: 6 }}>
-                  {approx && <div style={{ fontSize: 10, lineHeight: '13px', color: 'var(--text-2)', margin: '0 6px' }}>Место на карте примерное</div>}
+                {/* Как в макете: подпись, заголовок, описание, внизу — крупные фото, уходящие за край */}
+                <div className="point-card-top">
+                  <span>Точка номер {i + 1}{approx ? ' · место примерное' : ''}</span>
                   {geo?.points[i] && (
-                    <button className="link-btn" style={{ padding: '6px' }} onClick={(ev) => { ev.stopPropagation(); openExternal(yandexPoint(geo.points[i])); }}>
-                      <IconPin /> Открыть на карте
+                    <button className="point-map-link" onClick={(ev) => { ev.stopPropagation(); openExternal(yandexPoint(geo.points[i])); }} aria-label={`Точка ${i + 1} на карте`}>
+                      <IconPin /> На карте
                     </button>
                   )}
+                </div>
+                <div className="point-card-title">{p.title}</div>
+                <div className="point-card-text">{p.text}</div>
+                <div style={{ marginTop: 'auto', paddingTop: 14 }}>
+                  <PlacePhotos bleed names={p.photos ?? (p.photo ? [p.photo] : [])} hue={route.hue + i * 40} onOpen={() => { select(i, false); setViewer({ names: p.photos ?? (p.photo ? [p.photo] : []), start: 0 }); }} />
                 </div>
               </div>
             );
@@ -1487,6 +1479,20 @@ export function RouteDetail({ ctx, id }: { ctx: AppCtx; id: string }) {
             <button className={`round-icon-btn ${ctx.favorites.includes(route.id) ? 'liked' : ''}`} onClick={() => ctx.toggleFavorite(route.id)} aria-label="В избранное"><IconHeart filled={ctx.favorites.includes(route.id)} /></button>
             <button className="round-icon-btn" onClick={() => ctx.toast('Ссылка скопирована')} aria-label="Поделиться"><IconShare /></button>
           </div>
+        </div>
+        <div style={{ ...px, marginTop: 28 }}>
+          <h2 className="h3" style={{ margin: 0 }}>О маршруте</h2>
+          <p style={{ fontSize: 13, lineHeight: '17px', margin: '10px 0 0' }}>{route.description}</p>
+          {geo && (
+            <>
+              <button className="btn-ghost" style={{ width: '100%', marginTop: 16, gap: 8 }} onClick={() => openExternal(yandexRoute(geo.points))}>
+                <IconPin /> Посмотреть маршрут в Яндекс Картах
+              </button>
+              {geo.points.some((q) => q.approx) && (
+                <div style={{ fontSize: 11, lineHeight: '14px', color: 'var(--text-2)', marginTop: 8 }}>Часть точек поставлена примерно, сверяйтесь с названиями мест.</div>
+              )}
+            </>
+          )}
         </div>
         <div style={{ height: 40 }} />
       </div>
