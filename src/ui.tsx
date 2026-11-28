@@ -172,14 +172,21 @@ export const catLabel = (c: Category) => categoryLabel(c);
 
 /* ---------- Шапка (всегда зафиксирована сверху) ---------- */
 export function Header({ onFavorites, onSearch, mini = false, favActive = false }: { onFavorites: () => void; onSearch: () => void; mini?: boolean; favActive?: boolean }) {
-  // Бар закреплён: кнопки и логотип видны всегда. Слева — избранное, справа — поиск по всему приложению.
+  // Подложки нет: в начале экрана видны две кнопки и логотип, при прокрутке логотип исчезает, кнопки остаются.
+  const [scrolled, setScrolled] = React.useState(false);
+  React.useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 6);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('hashchange', on);
+    return () => { window.removeEventListener('scroll', on); window.removeEventListener('hashchange', on); };
+  }, []);
   return (
     <div className={`app-header${mini ? ' mini' : ''}`}>
-      {!mini && <div className="app-header-glass on" aria-hidden="true" />}
       <button className={`circle-btn glass${favActive ? ' on' : ''}`} onClick={onFavorites} aria-label="Избранное" aria-pressed={favActive} style={{ pointerEvents: 'auto', color: favActive ? 'var(--primary)' : undefined }} data-onb="nav-favorites">
         <IconHeart filled={favActive} />
       </button>
-      {!mini && <div style={{ paddingTop: 4, position: 'relative' }}><Logo /></div>}
+      {!mini && <div className={`app-header-logo${scrolled ? ' hide' : ''}`} aria-hidden={scrolled}><Logo /></div>}
       <button className="circle-btn glass" onClick={onSearch} aria-label="Поиск по приложению" style={{ pointerEvents: 'auto' }}><IconSearch /></button>
     </div>
   );

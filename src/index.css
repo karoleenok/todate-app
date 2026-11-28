@@ -381,24 +381,15 @@ body {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-/* ---------- Шапка и стеклянная плашка под ней ---------- */
+/* ---------- Шапка: без подложки, только кнопки и логотип ---------- */
 .app-header {
   position: fixed; top: 0; left: 50%; transform: translateX(-50%);
   width: 390px; max-width: 100%; z-index: 35;
   display: flex; justify-content: space-between; align-items: center;
   padding: calc(20px + var(--safe-top, 0px)) 20px 0; pointer-events: none;
 }
-.app-header-glass {
-  position: absolute; left: 0; right: 0; top: 0; height: calc(84px + var(--safe-top, 0px)); z-index: -1;
-  border-radius: 0 0 28px 28px;
-  background: rgba(245, 246, 248, 0.58);
-  -webkit-backdrop-filter: blur(20px) saturate(1.7);
-  backdrop-filter: blur(20px) saturate(1.7);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 6px 24px rgba(20, 30, 60, 0.08);
-  opacity: 0; transition: opacity .2s ease;
-}
-.app-header-glass.on { opacity: 1; }
+.app-header-logo { padding-top: 4px; position: relative; transition: opacity .2s ease, transform .2s ease; }
+.app-header-logo.hide { opacity: 0; transform: translateY(-8px); pointer-events: none; }
 .app-header { transition: transform .28s cubic-bezier(.3, .8, .25, 1); }
 .app-header.away { transform: translate(-50%, calc(-100% - 12px)); }
 .bell-dot { position: absolute; top: 10px; right: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--primary); border: 2px solid var(--surface); }
